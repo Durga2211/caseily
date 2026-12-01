@@ -54,10 +54,10 @@ const CARD_THEMES = [
 /* ── Styles ── */
 const S = {
   wrapper: {
-    width: '100%', maxWidth: 400, margin: '0 auto', display: 'flex',
+    width: '100%', maxWidth: 420, margin: '0 auto', display: 'flex',
     flexDirection: 'column', alignItems: 'center', position: 'relative',
     fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, sans-serif",
-    padding: '24px 16px 0 16px', boxSizing: 'border-box',
+    padding: '24px 12px 0 12px', boxSizing: 'border-box',
     overflow: 'visible',
   },
   header: {
@@ -88,10 +88,10 @@ const S = {
   stackArea: {
     position: 'relative', width: '100%', height: 400,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
-    marginBottom: 24, padding: '0 24px', boxSizing: 'border-box',
+    marginBottom: 14, padding: '0 20px', boxSizing: 'border-box',
   },
   card: {
-    position: 'absolute', width: 'calc(100% - 60px)', maxWidth: 310, height: 380,
+    position: 'absolute', width: 'calc(100% - 56px)', maxWidth: 304, height: 380,
     borderRadius: 22, padding: '20px 16px', boxSizing: 'border-box',
     color: '#fff', display: 'flex', flexDirection: 'column',
     cursor: 'grab', overflow: 'hidden',
@@ -137,11 +137,12 @@ const S = {
     boxShadow: '0 4px 14px rgba(0,0,0,0.15)', transition: 'transform 0.2s',
   },
   navArrow: (side) => ({
-    position: 'absolute', [side]: -15, top: '50%', transform: 'translateY(-50%)',
-    width: 36, height: 36, borderRadius: '50%', background: '#fff',
+    position: 'absolute', [side]: 0, top: '50%', transform: 'translateY(-50%)',
+    width: 38, height: 38, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.96)',
+    backdropFilter: 'blur(8px)', padding: 0,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
-    border: '1px solid #e2e8f0', boxShadow: '0 4px 14px rgba(0,0,0,0.1)',
-    cursor: 'pointer', zIndex: 40, color: '#1e293b', transition: 'transform 0.2s',
+    border: '1px solid rgba(226, 232, 240, 0.9)', boxShadow: '0 6px 20px rgba(15, 23, 42, 0.16)',
+    cursor: 'pointer', zIndex: 50, color: '#0f172a', transition: 'transform 0.2s ease, box-shadow 0.2s ease',
   }),
   dock: {
     width: '100%', maxWidth: 290, margin: '0 auto',
@@ -317,29 +318,28 @@ export default function CommunityWall({ reviews = REVIEWS_DATA, onBackgroundClic
         {/* Nav Arrows */}
         {filtered.length > 1 && (
           <>
-            <button style={S.navArrow('left')} onClick={(e) => { e.stopPropagation(); prev(); }}
-              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-50%) scale(1.12)'}
-              onMouseLeave={e => e.currentTarget.style.transform = 'translateY(-50%) scale(1)'}>
+            <button
+              type="button"
+              aria-label="Previous review"
+              style={S.navArrow('left')}
+              onClick={(e) => { e.stopPropagation(); prev(); }}
+              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-50%) scale(1.08)'}
+              onMouseLeave={e => e.currentTarget.style.transform = 'translateY(-50%) scale(1)'}
+            >
               <ChevronLeft size={20} strokeWidth={2.5} />
             </button>
-            <button style={S.navArrow('right')} onClick={(e) => { e.stopPropagation(); next(); }}
-              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-50%) scale(1.12)'}
-              onMouseLeave={e => e.currentTarget.style.transform = 'translateY(-50%) scale(1)'}>
+            <button
+              type="button"
+              aria-label="Next review"
+              style={S.navArrow('right')}
+              onClick={(e) => { e.stopPropagation(); next(); }}
+              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-50%) scale(1.08)'}
+              onMouseLeave={e => e.currentTarget.style.transform = 'translateY(-50%) scale(1)'}
+            >
               <ChevronRight size={20} strokeWidth={2.5} />
             </button>
           </>
         )}
-      </div>
-
-      {/* Dots */}
-      <div style={{ display: 'flex', gap: 6, marginBottom: 8 }} onClick={(e) => e.stopPropagation()}>
-        {filtered.map((_, i) => (
-          <div key={i} onClick={() => setCurrentIndex(i)} style={{
-            width: safeIndex === i ? 20 : 8, height: 8, borderRadius: 100,
-            background: safeIndex === i ? '#2563eb' : '#cbd5e1',
-            transition: 'all 0.3s ease', cursor: 'pointer',
-          }} />
-        ))}
       </div>
     </div>
   );
