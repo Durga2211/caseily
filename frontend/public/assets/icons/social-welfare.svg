@@ -1,4 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    @keyframes swHeartbeat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.08); } 30% { transform: scale(1); } 45% { transform: scale(1.05); } 65% { transform: scale(1); } }
+    @keyframes swSproutSway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(4deg); } }
+    @keyframes swGlowPulse { 0%, 100% { transform: scale(1); opacity: 0.14; } 15%, 45% { transform: scale(1.22); opacity: 0.3; } }
+    @keyframes swTwinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.45); opacity: 0.35; } }
+    .sw-heart { animation: swHeartbeat 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .sw-sprout { animation: swSproutSway 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+    .sw-glow { animation: swGlowPulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .sw-sp1 { animation: swTwinkle 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .sw-sp2 { animation: swTwinkle 2.1s ease-in-out 0.8s infinite; transform-box: fill-box; transform-origin: center; }
+  </style>
   <defs>
     <!-- Shadows -->
     <filter id="sw-shadow" x="-20%" y="-20%" width="140%" height="140%" filterUnits="userSpaceOnUse">
@@ -59,10 +70,10 @@
   </defs>
 
   <!-- Ambient Glow Behind Heart -->
-  <circle cx="32" cy="27" r="16" fill="#F43F5E" opacity="0.15" />
+  <circle class="sw-glow" cx="32" cy="27" r="16" fill="#F43F5E" opacity="0.15" />
 
   <!-- 3D Sprout / Leaf Rising from Behind Heart -->
-  <g filter="url(#sw-sprout-shadow)">
+  <g class="sw-sprout" filter="url(#sw-sprout-shadow)">
     <!-- Stem -->
     <path d="M32 23C32 17 31 12 30 8" stroke="url(#sw-sprout-stem)" stroke-width="2.5" stroke-linecap="round" />
     <!-- Left Leaf -->
@@ -75,7 +86,7 @@
   </g>
 
   <!-- Big 3D Ruby Heart (Center Object) -->
-  <g filter="url(#sw-heart-shadow)">
+  <g class="sw-heart" filter="url(#sw-heart-shadow)">
     <!-- Heart Main Shape -->
     <path d="M32 39.5C30.5 38.2 16 27.5 16 19.5C16 14.2 20.2 10 25.5 10C28.4 10 31 11.4 32 12.8C33 11.4 35.6 10 38.5 10C43.8 10 48 14.2 48 19.5C48 27.5 33.5 38.2 32 39.5Z" fill="url(#sw-heart-grad)" />
     
@@ -111,9 +122,9 @@
 
   <!-- Golden Community Care Sparkles -->
   <!-- Top Right Sparkle -->
-  <path d="M51 16L52 18.5L54.5 19.5L52 20.5L51 23L50 20.5L47.5 19.5L50 18.5Z" fill="url(#sw-sparkle-gold)" />
+  <path class="sw-sp1" d="M51 16L52 18.5L54.5 19.5L52 20.5L51 23L50 20.5L47.5 19.5L50 18.5Z" fill="url(#sw-sparkle-gold)" />
   <!-- Top Left Small Sparkle -->
-  <path d="M13 18L13.8 19.8L15.5 20.5L13.8 21.2L13 23L12.2 21.2L10.5 20.5L12.2 19.8Z" fill="url(#sw-sparkle-gold)" />
+  <path class="sw-sp2" d="M13 18L13.8 19.8L15.5 20.5L13.8 21.2L13 23L12.2 21.2L10.5 20.5L12.2 19.8Z" fill="url(#sw-sparkle-gold)" />
   <!-- Bottom Accent Dot -->
   <circle cx="53" cy="27" r="1.5" fill="#38BDF8" />
   <circle cx="11" cy="28" r="1.2" fill="#FBBF24" />

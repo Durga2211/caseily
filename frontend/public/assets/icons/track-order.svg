@@ -1,4 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    @keyframes toPinBounce { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3.5px); } }
+    @keyframes toShadowPulse { 0%, 100% { transform: scale(1); opacity: 0.5; } 50% { transform: scale(0.78); opacity: 0.3; } }
+    @keyframes toSpeedDash { 0%, 100% { transform: translateX(0px); opacity: 0.95; } 50% { transform: translateX(-2.5px); opacity: 0.35; } }
+    @keyframes toLiveDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .to-pin-float { animation: toPinBounce 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+    .to-pin-shadow { animation: toShadowPulse 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .to-speed { animation: toSpeedDash 1.4s ease-in-out infinite; }
+    .to-live-dot { animation: toLiveDot 1.5s ease-in-out infinite; }
+  </style>
   <defs>
     <!-- Drop Shadow -->
     <filter id="to-shadow" x="-20%" y="-20%" width="140%" height="140%" filterUnits="userSpaceOnUse">
@@ -59,7 +69,7 @@
     <!-- Barcode lines on shipping label -->
     <line x1="18" y1="34" x2="22" y2="36" stroke="#1E293B" stroke-width="0.8" stroke-dasharray="1 0.8" />
     <line x1="18" y1="36" x2="22" y2="38" stroke="#1E293B" stroke-width="0.8" stroke-dasharray="1.2 0.6" />
-    <circle cx="21" cy="40" r="1.2" fill="#10B981" />
+    <circle class="to-live-dot" cx="21" cy="40" r="1.2" fill="#10B981" />
 
     <!-- Up Arrows stamp on right face -->
     <path d="M39 38L41 36L43 38M41 36V41" stroke="#92400E" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75" />
@@ -69,21 +79,25 @@
   <!-- 3D Glossy Location Pin (Hovering over Box) -->
   <g filter="url(#to-pin-shadow)">
     <!-- Pin Cast Shadow on Box Top -->
-    <ellipse cx="37" cy="27" rx="3.5" ry="1.6" fill="#78350F" opacity="0.5" />
+    <ellipse class="to-pin-shadow" cx="37" cy="27" rx="3.5" ry="1.6" fill="#78350F" opacity="0.5" />
     
     <!-- Pin Body (tilted 3D pin pointing to box) -->
-    <path d="M36 7C31.5 7 28 10.5 28 15C28 20.8 36 27 36 27C36 27 44 20.8 44 15C44 10.5 40.5 7 36 7Z" fill="url(#to-pin)" />
-    
-    <!-- Specular highlight arc (top-left of pin) -->
-    <path d="M30 14C30 11.5 32 9.5 35 9" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity="0.85" />
-    
-    <!-- Inner White Circle -->
-    <circle cx="36" cy="14.5" r="3.2" fill="#FFFFFF" />
-    <!-- Inner Dot with blue tint -->
-    <circle cx="36" cy="14.5" r="1.6" fill="#1D4ED8" />
+    <g class="to-pin-float">
+      <path d="M36 7C31.5 7 28 10.5 28 15C28 20.8 36 27 36 27C36 27 44 20.8 44 15C44 10.5 40.5 7 36 7Z" fill="url(#to-pin)" />
+      
+      <!-- Specular highlight arc (top-left of pin) -->
+      <path d="M30 14C30 11.5 32 9.5 35 9" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity="0.85" />
+      
+      <!-- Inner White Circle -->
+      <circle cx="36" cy="14.5" r="3.2" fill="#FFFFFF" />
+      <!-- Inner Dot with blue tint -->
+      <circle cx="36" cy="14.5" r="1.6" fill="#1D4ED8" />
+    </g>
   </g>
 
   <!-- Delivery Sparkles / Speed accents -->
-  <path d="M10 24L7 25" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" />
-  <path d="M8 29L5 30" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" />
+  <g class="to-speed">
+    <path d="M10 24L7 25" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" />
+    <path d="M8 29L5 30" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" />
+  </g>
 </svg>

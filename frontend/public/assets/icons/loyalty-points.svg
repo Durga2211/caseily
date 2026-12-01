@@ -1,4 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    @keyframes lpCoinBob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2.2px); } }
+    @keyframes lpMedalSway { 0%, 100% { transform: rotate(-2.5deg) translateY(0px); } 50% { transform: rotate(2.5deg) translateY(-1.5px); } }
+    @keyframes lpTwinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.45); opacity: 0.35; } }
+    .lp-coins { animation: lpCoinBob 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .lp-medal { animation: lpMedalSway 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center top; }
+    .lp-sp1 { animation: lpTwinkle 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .lp-sp2 { animation: lpTwinkle 2.1s ease-in-out 0.8s infinite; transform-box: fill-box; transform-origin: center; }
+  </style>
   <defs>
     <!-- Shadows -->
     <filter id="lp-shadow" x="-20%" y="-20%" width="140%" height="140%" filterUnits="userSpaceOnUse">
@@ -39,7 +48,7 @@
   <ellipse cx="26" cy="55" rx="16" ry="4" fill="#78350F" opacity="0.2" />
 
   <!-- Prestigious Award Ribbon (Behind / Right of coins) -->
-  <g filter="url(#lp-medal-shadow)">
+  <g class="lp-medal" filter="url(#lp-medal-shadow)">
     <!-- Blue Ribbon Tail (Left) -->
     <path d="M42 28L38 48L44 45L48 48L46 28Z" fill="url(#lp-ribbon-blue)" />
     <!-- Red Ribbon Tail (Right) -->
@@ -55,7 +64,7 @@
   </g>
 
   <!-- Stack of 3 3D Gold Coins (Foreground) -->
-  <g filter="url(#lp-shadow)">
+  <g class="lp-coins" filter="url(#lp-shadow)">
     <!-- Coin 1 (Bottom Coin) -->
     <!-- Rim thickness -->
     <path d="M12 45C12 48.5 18.3 51 26 51C33.7 51 40 48.5 40 45V48C40 51.5 33.7 54 26 54C18.3 54 12 51.5 12 48V45Z" fill="url(#lp-coin-rim)" />
@@ -81,7 +90,9 @@
   </g>
 
   <!-- Sparkles -->
-  <path d="M10 22C10 24 11 25 13 25C11 25 10 26 10 28C10 26 9 25 7 25C9 25 10 24 10 22Z" fill="#FDE047" />
-  <circle cx="10" cy="25" r="1" fill="#FFFFFF" />
-  <circle cx="48" cy="40" r="1.5" fill="#FDE047" />
+  <g class="lp-sp1">
+    <path d="M10 22C10 24 11 25 13 25C11 25 10 26 10 28C10 26 9 25 7 25C9 25 10 24 10 22Z" fill="#FDE047" />
+    <circle cx="10" cy="25" r="1" fill="#FFFFFF" />
+  </g>
+  <circle class="lp-sp2" cx="48" cy="40" r="1.5" fill="#FDE047" />
 </svg>

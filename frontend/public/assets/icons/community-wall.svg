@@ -1,4 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    @keyframes cwFloatSlow { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2.2px); } }
+    @keyframes cwFloatAlt { 0%, 100% { transform: translateY(0px) scale(1); } 50% { transform: translateY(-1.8px) scale(1.03); } }
+    @keyframes cwDotPulse { 0%, 100% { opacity: 0.45; transform: translateY(0px); } 50% { opacity: 1; transform: translateY(-1px); } }
+    .cw-b1 { animation: cwFloatSlow 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .cw-b2 { animation: cwFloatAlt 2.8s ease-in-out 0.4s infinite; transform-box: fill-box; transform-origin: center; }
+    .cw-b3 { animation: cwFloatSlow 3s ease-in-out 0.8s infinite; transform-box: fill-box; transform-origin: center; }
+    .cw-d1 { animation: cwDotPulse 1.4s ease-in-out 0s infinite; transform-box: fill-box; transform-origin: center; }
+    .cw-d2 { animation: cwDotPulse 1.4s ease-in-out 0.2s infinite; transform-box: fill-box; transform-origin: center; }
+    .cw-d3 { animation: cwDotPulse 1.4s ease-in-out 0.4s infinite; transform-box: fill-box; transform-origin: center; }
+  </style>
   <defs>
     <!-- Drop Shadow Filters -->
     <filter id="cw-shadow" x="-15%" y="-15%" width="130%" height="130%" filterUnits="userSpaceOnUse">
@@ -80,18 +91,18 @@
   </g>
 
   <!-- Green Chat Bubble (Top Left) -->
-  <g filter="url(#cw-bubble-shadow)">
+  <g class="cw-b1" filter="url(#cw-bubble-shadow)">
     <path d="M14 26C14 21.6 17.6 18 22 18H28C32.4 18 36 21.6 36 26C36 30.4 32.4 34 28 34H21L16 38V33C14.8 31.2 14 28.7 14 26Z" fill="url(#cw-green-grad)" />
     <!-- Top-left highlight rim -->
     <path d="M16 25C16 22.5 18 20 22 20H28C31 20 33 21 34 22.5" stroke="url(#cw-blue-highlight)" stroke-width="1.2" stroke-linecap="round" />
     <!-- Chat Dots Inside Green Bubble -->
-    <circle cx="21" cy="26" r="1.5" fill="#FFFFFF" opacity="0.9" />
-    <circle cx="25" cy="26" r="1.5" fill="#FFFFFF" opacity="0.9" />
-    <circle cx="29" cy="26" r="1.5" fill="#FFFFFF" opacity="0.9" />
+    <circle class="cw-d1" cx="21" cy="26" r="1.5" fill="#FFFFFF" opacity="0.9" />
+    <circle class="cw-d2" cx="25" cy="26" r="1.5" fill="#FFFFFF" opacity="0.9" />
+    <circle class="cw-d3" cx="29" cy="26" r="1.5" fill="#FFFFFF" opacity="0.9" />
   </g>
 
   <!-- Pink Chat Bubble (Right) -->
-  <g filter="url(#cw-bubble-shadow)">
+  <g class="cw-b2" filter="url(#cw-bubble-shadow)">
     <path d="M30 33C30 29 33.2 25.8 37.2 25.8H43.8C47.8 25.8 51 29 51 33C51 37 47.8 40.2 43.8 40.2H41L38 43.5V39.5C33.5 39.5 30 36.8 30 33Z" fill="url(#cw-pink-grad)" />
     <!-- Top highlight -->
     <path d="M32 32C32 30 34 27.5 37.5 27.5H44" stroke="#FFFFFF" stroke-width="1.1" stroke-linecap="round" opacity="0.6" />
@@ -100,7 +111,7 @@
   </g>
 
   <!-- Big 3D Blue Chat Bubble (Front Focus) -->
-  <g filter="url(#cw-bubble-shadow)">
+  <g class="cw-b3" filter="url(#cw-bubble-shadow)">
     <!-- Main Body -->
     <path d="M17 35C17 29.5 21.5 25 27 25H37C42.5 25 47 29.5 47 35C47 40.5 42.5 45 37 45H27L20 49.5V43.8C18.2 41.6 17 38.5 17 35Z" fill="url(#cw-blue-grad)" />
     <!-- Glossy Highlight Arch (top-left) -->
