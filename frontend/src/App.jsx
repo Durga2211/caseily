@@ -2455,7 +2455,8 @@ function App() {
   const siteSearchCatalogue = [
     { id: 'track', title: 'Track Your Order', desc: 'Live AWB courier status & delivery history', icon: '📦', path: '/track-order', keywords: ['track', 'order', 'awb', 'courier', 'status', 'shipping', 'delivery', 'where'] },
     { id: 'reviews', title: 'Post a Review', desc: 'Rate your case and read community feedback', icon: '⭐', path: '/reviews', keywords: ['review', 'rate', 'feedback', 'stars', 'post', 'comment'] },
-    { id: 'community', title: 'Community Wall', desc: 'Discussions, daily polls and hot takes', icon: '💬', action: () => scrollTo('highlights'), keywords: ['community', 'wall', 'insiders', 'feed', 'chat', 'poll', 'discussion'] },
+    { id: 'community', title: 'Community Wall', desc: 'Create posts, discussions, daily polls and hot takes', icon: '💬', action: () => scrollTo('community-wall'), keywords: ['community', 'wall', 'insiders', 'feed', 'chat', 'poll', 'discussion', 'post', 'create'] },
+    { id: 'spotlight', title: 'Spotlight Stories', desc: 'Customer photos, products, and brand stories', icon: '✨', action: () => scrollTo('highlights'), keywords: ['spotlight', 'stories', 'highlights', 'story'] },
     { id: 'reels', title: 'Caseily Reels & Drops', desc: 'Watch durability drop tests and showcases', icon: '🎬', path: '/reels', keywords: ['reels', 'shorts', 'video', 'drops', 'reel', 'watch'] },
     { id: 'cases', title: 'Shop Phone Cases', desc: 'Browse all cases on our WhatsApp Catalog', icon: '📱', url: 'https://wa.me/c/919167788773', keywords: ['case', 'cases', 'silicon', 'cover', 'phone', 'iphone', 'magsafe', 'shop', 'buy', 'models'] },
     { id: 'news', title: 'Techblogs & News', desc: 'Smartphone news, leaks and styling guides', icon: '📰', action: () => scrollTo('blog'), keywords: ['blog', 'news', 'tech', 'article', 'leaks'] },
@@ -2514,6 +2515,146 @@ function App() {
   const [commentInput, setCommentInput] = useState({})
   const [userPostForm, setUserPostForm] = useState({ type: 'text', content: '' })
   const [userPostPhotos, setUserPostPhotos] = useState([])
+
+  // ─── Main Page Create Post & Community Wall state ─────────────────────
+  const [createPostExpanded, setCreatePostExpanded] = useState(false)
+  const [createPostAuthor, setCreatePostAuthor] = useState('')
+  const [createPostContent, setCreatePostContent] = useState('')
+  const [createPostFiles, setCreatePostFiles] = useState([])
+  const [createPostPreviews, setCreatePostPreviews] = useState([])
+  const [createPostSubmitting, setCreatePostSubmitting] = useState(false)
+  const [likedWallPosts, setLikedWallPosts] = useState(() => new Set())
+  const [openCommentsPostId, setOpenCommentsPostId] = useState(null)
+  const [wallCommentAuthor, setWallCommentAuthor] = useState('')
+  const [showAllWallPosts, setShowAllWallPosts] = useState(false)
+  const [wallToast, setWallToast] = useState('')
+
+  const showWallToast = (msg) => {
+    setWallToast(msg)
+    setTimeout(() => setWallToast(''), 3000)
+  }
+
+  const formatWallTime = (dateStr) => {
+    if (!dateStr) return 'Recently'
+    const date = new Date(dateStr)
+    if (isNaN(date.getTime())) return 'Recently'
+    const diffMs = Date.now() - date.getTime()
+    const mins = Math.floor(diffMs / 60000)
+    if (mins < 1) return 'Just now'
+    if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'} ago`
+    const hrs = Math.floor(mins / 60)
+    if (hrs < 24) return `${hrs} hr${hrs === 1 ? '' : 's'} ago`
+    const days = Math.floor(hrs / 24)
+    if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  }
+
+  const handleWallPhotoSelect = (e) => {
+    const files = Array.from(e.target.files || [])
+    if (files.length === 0) return
+    const nextFiles = [...createPostFiles, ...files].slice(0, 6)
+    const newPreviews = files.map(f => URL.createObjectURL(f))
+    setCreatePostFiles(nextFiles)
+    setCreatePostPreviews(prev => [...prev, ...newPreviews].slice(0, 6))
+    setCreatePostExpanded(true)
+  }
+
+  const handleRemoveWallPhoto = (idx) => {
+    setCreatePostFiles(prev => prev.filter((_, i) => i !== idx))
+    setCreatePostPreviews(prev => prev.filter((_, i) => i !== idx))
+  }
+
+  const handleCreateCommunityPost = async (e) => {
+    e.preventDefault()
+    if (!createPostContent.trim() && createPostFiles.length === 0) return
+    setCreatePostSubmitting(true)
+    const authorName = (currentUser?.name || createPostAuthor || 'Caseily Member').trim() || 'Caseily Member'
+
+    try {
+      const form = new FormData()
+      form.append('author', authorName)
+      form.append('post_type', createPostFiles.length > 0 ? 'image' : 'text')
+      form.append('content', createPostContent.trim())
+
+      for (const file of createPostFiles) {
+        try {
+          const compressed = await imageCompression(file, { maxSizeMB: 1, maxWidthOrHeight: 1200, useWebWorker: true })
+          form.append('images', compressed, file.name || 'post.jpg')
+        } catch {
+          form.append('images', file)
+        }
+      }
+
+      const res = await fetch(`${API_URL}/api/insiders`, {
+        method: 'POST',
+        body: form
+      })
+      const data = await res.json()
+      if (res.ok && data.post) {
+        setInsidersPosts(prev => [data.post, ...prev])
+      } else {
+        const refreshed = await fetch(`${API_URL}/api/insiders`).then(r => r.json()).catch(() => ({}))
+        if (refreshed.posts) setInsidersPosts(refreshed.posts)
+      }
+      setCreatePostContent('')
+      setCreatePostFiles([])
+      setCreatePostPreviews([])
+      setCreatePostExpanded(false)
+      showWallToast('✓ Posted to Community Wall!')
+    } catch (err) {
+      console.error('Failed to create post:', err)
+      showWallToast('Could not post right now. Please try again.')
+    } finally {
+      setCreatePostSubmitting(false)
+    }
+  }
+
+  const handleWallLike = async (postId) => {
+    if (likedWallPosts.has(postId)) return
+    setLikedWallPosts(prev => new Set(prev).add(postId))
+    setInsidersPosts(prev => prev.map(p => p.id === postId ? { ...p, likes: (p.likes || 0) + 1 } : p))
+    try {
+      await fetch(`${API_URL}/api/insiders/${postId}/like`, { method: 'POST' })
+    } catch {}
+  }
+
+  const handleWallComment = async (postId) => {
+    const text = (commentInput[postId] || '').trim()
+    if (!text) return
+    const authorName = (currentUser?.name || wallCommentAuthor || 'Guest').trim() || 'Guest'
+    const optimisticComment = {
+      id: 'temp-' + Date.now(),
+      text,
+      author: authorName,
+      created_at: new Date().toISOString()
+    }
+    setInsidersPosts(prev => prev.map(p => p.id === postId ? { ...p, comments: [...(p.comments || []), optimisticComment] } : p))
+    setCommentInput(prev => ({ ...prev, [postId]: '' }))
+    try {
+      const res = await fetch(`${API_URL}/api/insiders/${postId}/comment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, author: authorName })
+      })
+      if (res.ok) {
+        const refreshed = await fetch(`${API_URL}/api/insiders`).then(r => r.json()).catch(() => ({}))
+        if (refreshed.posts) setInsidersPosts(refreshed.posts)
+      }
+    } catch {}
+  }
+
+  const handleWallShare = (post) => {
+    const shareText = `${post.author === 'Admin' ? 'CASEILYplus+' : post.author} on Caseily Community Wall:\n"${post.content || 'Check out this post on Caseily!'}"`
+    const shareUrl = `${window.location.origin}/#community-wall`
+    if (navigator.share) {
+      navigator.share({ title: 'Caseily Community Wall', text: shareText, url: shareUrl }).catch(() => {})
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(`${shareText}\n${shareUrl}`)
+      showWallToast('✓ Post link copied to clipboard!')
+    } else {
+      showWallToast('✓ Ready to share!')
+    }
+  }
 
   useEffect(() => {
     fetch(`${API_URL}/api/insiders`)
@@ -3429,44 +3570,6 @@ function App() {
                 <button type="submit" style={{ padding: '12px', borderRadius: '12px', background: 'var(--accent)', color: '#ffffff', fontWeight: '700', border: 'none', cursor: 'pointer', fontSize: '15px', letterSpacing: '0.5px', boxShadow: 'var(--shadow-btn)' }}>Post to Insider</button>
               </form>
             </div>
-          )}
-
-          {/* ─── INSTAGRAM HIGHLIGHTS (Spotlight) ─── */}
-          <section id="highlights" className="highlights-section" style={{ marginBottom: '20px' }}>
-            <div style={{display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px'}}><span style={{fontSize: '24px'}}>✨</span><h2 className="highlights-title" style={{ fontSize: '24px', fontWeight: '900', margin: 0, background: 'linear-gradient(90deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Spotlight</h2></div>
-            <div className="highlights-scroll" style={{ gap: '20px', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', touchAction: 'pan-x' }}>
-              {(() => {
-                const dynamicHighlights = HIGHLIGHTS.map(h => {
-                  if (h.id === 'reviews') {
-                    const approvedPhotos = approvedReviews.filter(r => r.photo).map(r => `${API_URL}/uploads/${r.photo}`)
-                    return { ...h, stories: [...h.stories, ...approvedPhotos] }
-                  }
-                  return h
-                })
-                return dynamicHighlights.map(h => (
-                  <div key={h.id} className="highlight-item" onClick={() => { if (h.id === 'happy_customers') { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); } else { setActiveStoryHighlight(h); } }} style={{ scrollSnapAlign: 'start', flexShrink: 0 }}>
-                    <div className="highlight-ring" style={{ background: 'none', border: '2px solid #2563eb', padding: '4px' }}>
-                      <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: 'var(--bg-elevated)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                        {h.emoji ? (
-                          <span style={{ fontSize: '32px' }}>{h.emoji}</span>
-                        ) : (
-                          <img src={h.cover} alt={h.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        )}
-                      </div>
-                    </div>
-                    <span className="highlight-label" style={{ fontWeight: '600' }}>{h.label}</span>
-                  </div>
-                ))
-              })()}
-            </div>
-          </section>
-
-          {/* Story Viewer Modal */}
-          {activeStoryHighlight && (
-            <StoryViewer
-              highlight={activeStoryHighlight}
-              onClose={() => setActiveStoryHighlight(null)}
-            />
           )}
 
           {/* ─── EXCLUSIVE DROPS (full width, above rooms) ─── */}
@@ -5239,9 +5342,77 @@ function App() {
           )}
         </div>
 
-        {/* ─── QUICK LINKS BAR (3x3 Feature Grid moved below Search Bar) ─── */}
-        <div className="quick-links-bar" style={{ margin: '8px auto 20px auto' }}>
-          <button className="quick-link-btn" onClick={() => scrollTo('highlights')}>
+        {/* ─── SPOTLIGHT SECTION (Moved from Insider Page to Main Page below Search Bar) ─── */}
+        <section id="highlights" className="highlights-section" style={{ padding: '12px 16px 4px', maxWidth: '460px', margin: '0 auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', padding: '0 4px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '18px' }}>✨</span>
+              <h2 className="highlights-title" style={{ fontSize: '18px', fontWeight: '900', margin: 0, background: 'linear-gradient(90deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.3px' }}>Spotlight</h2>
+            </div>
+            <button
+              onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }}
+              style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '12px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
+            >
+              Insider Hub →
+            </button>
+          </div>
+          <div className="highlights-scroll" style={{ gap: '16px', padding: '4px 4px 10px', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', touchAction: 'pan-x' }}>
+            {(() => {
+              const dynamicHighlights = HIGHLIGHTS.map(h => {
+                if (h.id === 'reviews') {
+                  const approvedPhotos = approvedReviews.filter(r => r.photo).map(r => r.photo.startsWith('http') ? r.photo : `${API_URL}/uploads/${r.photo}`)
+                  return { ...h, stories: [...h.stories, ...approvedPhotos] }
+                }
+                return h
+              })
+              return dynamicHighlights.map((h, idx) => (
+                <div
+                  key={h.id}
+                  className="highlight-item"
+                  onClick={() => {
+                    if (h.id === 'happy_customers') {
+                      window.history.pushState({}, '', '/insiders');
+                      setCurrentPath('/insiders');
+                      window.scrollTo(0, 0);
+                    } else {
+                      setActiveStoryHighlight(h);
+                    }
+                  }}
+                  style={{ scrollSnapAlign: 'start', flexShrink: 0, gap: '6px' }}
+                >
+                  <div
+                    className="highlight-ring"
+                    style={{
+                      width: '66px',
+                      height: '66px',
+                      padding: '2.5px',
+                      background: idx % 3 === 0
+                        ? 'linear-gradient(135deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)'
+                        : idx % 3 === 1
+                          ? 'linear-gradient(135deg, #06b6d4, #2563eb)'
+                          : 'linear-gradient(135deg, #f59e0b, #ec4899, #8b5cf6)'
+                    }}
+                  >
+                    <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: 'var(--bg-card)', padding: '2px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                      <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                        {h.emoji ? (
+                          <span style={{ fontSize: '28px' }}>{h.emoji}</span>
+                        ) : (
+                          <img src={h.cover} alt={h.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="highlight-label" style={{ fontSize: '11.5px', fontWeight: '700', maxWidth: '68px' }}>{h.label}</span>
+                </div>
+              ))
+            })()}
+          </div>
+        </section>
+
+        {/* ─── QUICK LINKS BAR (3x3 Feature Grid of Services) ─── */}
+        <div className="quick-links-bar" style={{ margin: '6px auto 16px auto' }}>
+          <button className="quick-link-btn" onClick={() => scrollTo('community-wall')}>
             <img src="/assets/icons/community-wall.svg" alt="Community Wall" className="quick-link-icon" />
             <span>Community Wall</span>
           </button>
@@ -5283,6 +5454,607 @@ function App() {
             <span>Events</span>
           </button>
         </div>
+
+        {/* ─── CREATE POST FEATURE (Below all 9 service tiles) ─── */}
+        <section id="create-post" style={{ width: '100%', maxWidth: '460px', margin: '4px auto 18px', padding: '0 16px', boxSizing: 'border-box' }}>
+          <h3 style={{ margin: '0 0 10px 2px', fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)', letterSpacing: '-0.3px' }}>
+            Create Post
+          </h3>
+
+          <div style={{
+            backgroundColor: 'var(--bg-card)',
+            borderRadius: '20px',
+            padding: createPostExpanded ? '16px' : '10px 14px',
+            boxShadow: '0 4px 18px rgba(0, 0, 0, 0.06)',
+            border: '1px solid var(--border)',
+            transition: 'all 0.2s ease'
+          }}>
+            {!createPostExpanded ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '50%',
+                  background: 'linear-gradient(135deg, #1e5fd1, #3fa9f5)',
+                  color: '#fff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: '800',
+                  fontSize: '15px',
+                  flexShrink: 0
+                }}>
+                  {(currentUser?.name || 'C').charAt(0).toUpperCase()}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCreatePostExpanded(true)}
+                  style={{
+                    flex: 1,
+                    textAlign: 'left',
+                    background: 'var(--bg-secondary)',
+                    border: '1px solid var(--border)',
+                    borderRadius: '999px',
+                    padding: '10px 16px',
+                    color: 'var(--ink-muted)',
+                    fontSize: '14px',
+                    fontWeight: '500',
+                    cursor: 'pointer',
+                    fontFamily: 'inherit'
+                  }}
+                >
+                  What's on your mind?
+                </button>
+                <label
+                  title="Attach photos"
+                  style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '50%',
+                    background: 'var(--bg-secondary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    color: '#1e5fd1',
+                    flexShrink: 0,
+                    border: '1px solid var(--border)'
+                  }}
+                >
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <polyline points="21 15 16 10 5 21"></polyline>
+                  </svg>
+                  <input type="file" accept="image/*" multiple onChange={handleWallPhotoSelect} style={{ display: 'none' }} />
+                </label>
+              </div>
+            ) : (
+              <form onSubmit={handleCreateCommunityPost} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+                    <div style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '50%',
+                      background: 'linear-gradient(135deg, #1e5fd1, #3fa9f5)',
+                      color: '#fff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: '800',
+                      fontSize: '14px',
+                      flexShrink: 0
+                    }}>
+                      {(currentUser?.name || createPostAuthor || 'C').charAt(0).toUpperCase()}
+                    </div>
+                    {currentUser ? (
+                      <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--ink-strong)' }}>{currentUser.name}</div>
+                    ) : (
+                      <input
+                        type="text"
+                        value={createPostAuthor}
+                        onChange={e => setCreatePostAuthor(e.target.value)}
+                        placeholder="Your name (optional)"
+                        style={{
+                          flex: 1,
+                          padding: '7px 12px',
+                          borderRadius: '10px',
+                          border: '1px solid var(--border)',
+                          background: 'var(--bg-secondary)',
+                          color: 'var(--ink-strong)',
+                          fontSize: '13px',
+                          outline: 'none',
+                          fontFamily: 'inherit'
+                        }}
+                      />
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCreatePostExpanded(false)}
+                    aria-label="Close post composer"
+                    style={{
+                      background: 'var(--bg-secondary)',
+                      border: 'none',
+                      borderRadius: '50%',
+                      width: '28px',
+                      height: '28px',
+                      cursor: 'pointer',
+                      color: 'var(--ink-muted)',
+                      fontSize: '14px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <textarea
+                  autoFocus
+                  rows={3}
+                  value={createPostContent}
+                  onChange={e => setCreatePostContent(e.target.value)}
+                  placeholder="What's on your mind? Share your case photos, thoughts, or questions..."
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '12px 14px',
+                    borderRadius: '14px',
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-secondary)',
+                    color: 'var(--ink-strong)',
+                    fontSize: '14px',
+                    lineHeight: '1.45',
+                    resize: 'vertical',
+                    outline: 'none',
+                    fontFamily: 'inherit'
+                  }}
+                />
+
+                {createPostPreviews.length > 0 && (
+                  <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
+                    {createPostPreviews.map((src, idx) => (
+                      <div key={idx} style={{ position: 'relative', width: '74px', height: '74px', borderRadius: '10px', overflow: 'hidden', flexShrink: 0, border: '1px solid var(--border)' }}>
+                        <img src={src} alt="Upload preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveWallPhoto(idx)}
+                          style={{
+                            position: 'absolute',
+                            top: '3px',
+                            right: '3px',
+                            width: '20px',
+                            height: '20px',
+                            borderRadius: '50%',
+                            background: 'rgba(0,0,0,0.7)',
+                            color: '#fff',
+                            border: 'none',
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                  <label style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '8px 12px',
+                    borderRadius: '10px',
+                    background: 'var(--bg-secondary)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--ink-strong)',
+                    fontSize: '13px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#1e5fd1" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                      <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                      <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                    <span>{createPostPreviews.length > 0 ? `Add More (${createPostPreviews.length}/6)` : 'Photo'}</span>
+                    <input type="file" accept="image/*" multiple onChange={handleWallPhotoSelect} style={{ display: 'none' }} />
+                  </label>
+
+                  <button
+                    type="submit"
+                    disabled={createPostSubmitting || (!createPostContent.trim() && createPostFiles.length === 0)}
+                    style={{
+                      padding: '9px 22px',
+                      borderRadius: '999px',
+                      background: '#1e5fd1',
+                      color: '#fff',
+                      fontWeight: '700',
+                      fontSize: '14px',
+                      border: 'none',
+                      cursor: createPostSubmitting || (!createPostContent.trim() && createPostFiles.length === 0) ? 'not-allowed' : 'pointer',
+                      opacity: createPostSubmitting || (!createPostContent.trim() && createPostFiles.length === 0) ? 0.55 : 1,
+                      boxShadow: '0 4px 12px rgba(30, 95, 209, 0.25)'
+                    }}
+                  >
+                    {createPostSubmitting ? 'Posting...' : 'Post'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </section>
+
+        {/* ─── COMMUNITY WALL FEED (Shows posts created above & Insider posts) ─── */}
+        <section id="community-wall" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 24px', padding: '0 16px', boxSizing: 'border-box' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', padding: '0 2px' }}>
+            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)', letterSpacing: '-0.3px' }}>
+              Community Wall
+            </h3>
+            <button
+              type="button"
+              onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }}
+              style={{ background: 'none', border: 'none', color: '#1e5fd1', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
+            >
+              View Insider Feed →
+            </button>
+          </div>
+
+          {insidersPosts.length === 0 ? (
+            <div style={{
+              backgroundColor: 'var(--bg-card)',
+              borderRadius: '18px',
+              padding: '28px 20px',
+              textAlign: 'center',
+              color: 'var(--ink-muted)',
+              fontSize: '14px',
+              border: '1px solid var(--border)',
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.04)'
+            }}>
+              No community posts yet — share what's on your mind above! ✨
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {(showAllWallPosts ? insidersPosts : insidersPosts.slice(0, 4)).map(post => {
+                const displayAuthor = post.author === 'Admin' ? 'CASEILYplus+' : (post.author || 'Caseily Member')
+                const isLiked = likedWallPosts.has(post.id)
+                const commentsList = post.comments || []
+                const isCommentsOpen = openCommentsPostId === post.id
+
+                return (
+                  <article
+                    key={post.id}
+                    style={{
+                      backgroundColor: 'var(--bg-card)',
+                      borderRadius: '20px',
+                      padding: '16px',
+                      boxShadow: '0 4px 18px rgba(0, 0, 0, 0.05)',
+                      border: '1px solid var(--border)'
+                    }}
+                  >
+                    {/* Post Author Header */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div style={{
+                          width: '40px',
+                          height: '40px',
+                          borderRadius: '50%',
+                          background: `hsl(${displayAuthor.charCodeAt(0) * 43 % 360}, 65%, 52%)`,
+                          color: '#fff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: '800',
+                          fontSize: '15px',
+                          flexShrink: 0
+                        }}>
+                          {displayAuthor.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '14.5px', fontWeight: '800', color: 'var(--ink-strong)', lineHeight: 1.2 }}>
+                            {displayAuthor}
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--ink-faint)', marginTop: '2px' }}>
+                            {formatWallTime(post.created_at)}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleWallShare(post)}
+                        title="Share post"
+                        style={{ background: 'none', border: 'none', color: 'var(--ink-faint)', cursor: 'pointer', fontSize: '16px', padding: '4px 6px' }}
+                      >
+                        •••
+                      </button>
+                    </div>
+
+                    {/* Post Content */}
+                    {post.content && (
+                      <p style={{
+                        margin: '0 0 12px 0',
+                        fontSize: '14px',
+                        lineHeight: '1.5',
+                        color: 'var(--ink-strong)',
+                        whiteSpace: 'pre-line',
+                        wordBreak: 'break-word'
+                      }}>
+                        {post.content}
+                      </p>
+                    )}
+
+                    {/* Poll if present */}
+                    {post.type === 'poll' && post.poll_options && post.poll_options.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
+                        {post.poll_options.map((opt, idx) => {
+                          const totalVotes = post.poll_options.reduce((acc, o) => acc + (o.votes || 0), 0)
+                          const percent = totalVotes === 0 ? 0 : Math.round(((opt.votes || 0) / totalVotes) * 100)
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const res = await fetch(`${API_URL || ''}/api/insiders/${post.id}/vote`, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ option_index: idx })
+                                  })
+                                  if (res.ok) {
+                                    const data = await fetch(`${API_URL}/api/insiders`).then(r => r.json())
+                                    if (data.posts) setInsidersPosts(data.posts)
+                                  }
+                                } catch {}
+                              }}
+                              style={{
+                                position: 'relative',
+                                overflow: 'hidden',
+                                background: 'var(--bg-secondary)',
+                                border: '1px solid var(--border)',
+                                borderRadius: '10px',
+                                padding: '10px 12px',
+                                textAlign: 'left',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: `${percent}%`, background: '#1e5fd1', opacity: 0.16 }} />
+                              <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: '600', color: 'var(--ink-strong)' }}>
+                                <span>{opt.text}</span>
+                                <span>{percent}%</span>
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    {/* Images Grid (Matches 1 or multi-photo strip in reference) */}
+                    {post.images && post.images.length > 0 && (
+                      <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: post.images.length === 1 ? '1fr' : post.images.length === 2 ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)',
+                        gap: '8px',
+                        marginBottom: '12px'
+                      }}>
+                        {post.images.map((img, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              borderRadius: '12px',
+                              overflow: 'hidden',
+                              aspectRatio: post.images.length === 1 ? '16/10' : '1/1',
+                              backgroundColor: 'var(--bg-secondary)',
+                              border: '1px solid var(--border)'
+                            }}
+                          >
+                            <img
+                              src={img.startsWith('http') ? img : `${API_URL}/uploads/${img}`}
+                              alt="Community upload"
+                              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Like / Comment / Share Action Bar */}
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-around',
+                      borderTop: '1px solid var(--border)',
+                      paddingTop: '10px',
+                      marginTop: '4px'
+                    }}>
+                      <button
+                        type="button"
+                        onClick={() => handleWallLike(post.id)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          color: isLiked ? '#ef4444' : 'var(--ink-muted)',
+                          fontSize: '13px',
+                          fontWeight: '700',
+                          padding: '4px 10px'
+                        }}
+                      >
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill={isLiked ? '#ef4444' : 'none'} stroke={isLiked ? '#ef4444' : 'currentColor'} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                        </svg>
+                        <span>Like{(post.likes || 0) > 0 ? ` (${post.likes})` : ''}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setOpenCommentsPostId(isCommentsOpen ? null : post.id)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          color: isCommentsOpen ? '#1e5fd1' : 'var(--ink-muted)',
+                          fontSize: '13px',
+                          fontWeight: '700',
+                          padding: '4px 10px'
+                        }}
+                      >
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                        <span>Comment{commentsList.length > 0 ? ` (${commentsList.length})` : ''}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleWallShare(post)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          color: 'var(--ink-muted)',
+                          fontSize: '13px',
+                          fontWeight: '700',
+                          padding: '4px 10px'
+                        }}
+                      >
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                          <polyline points="16 6 12 2 8 6"></polyline>
+                          <line x1="12" y1="2" x2="12" y2="15"></line>
+                        </svg>
+                        <span>Share</span>
+                      </button>
+                    </div>
+
+                    {/* Inline Expandable Comments */}
+                    {isCommentsOpen && (
+                      <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
+                        {commentsList.length > 0 ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px', maxHeight: '160px', overflowY: 'auto' }}>
+                            {commentsList.map((c, idx) => (
+                              <div key={c.id || idx} style={{ backgroundColor: 'var(--bg-secondary)', padding: '8px 12px', borderRadius: '12px', fontSize: '13px' }}>
+                                <span style={{ fontWeight: '700', color: 'var(--ink-strong)', marginRight: '6px' }}>
+                                  {c.author === 'Admin' ? 'CASEILYplus+' : (c.author || 'Guest')}
+                                </span>
+                                <span style={{ color: 'var(--ink)' }}>{c.text}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: '12.5px', color: 'var(--ink-faint)', marginBottom: '8px' }}>
+                            No comments yet. Be the first!
+                          </div>
+                        )}
+
+                        {!currentUser && (
+                          <input
+                            type="text"
+                            value={wallCommentAuthor}
+                            onChange={e => setWallCommentAuthor(e.target.value)}
+                            placeholder="Your name (optional)"
+                            style={{
+                              width: '100%',
+                              boxSizing: 'border-box',
+                              padding: '7px 12px',
+                              borderRadius: '10px',
+                              border: '1px solid var(--border)',
+                              background: 'var(--bg-secondary)',
+                              color: 'var(--ink-strong)',
+                              fontSize: '12.5px',
+                              marginBottom: '6px',
+                              outline: 'none'
+                            }}
+                          />
+                        )}
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          <input
+                            type="text"
+                            value={commentInput[post.id] || ''}
+                            onChange={e => setCommentInput(prev => ({ ...prev, [post.id]: e.target.value }))}
+                            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleWallComment(post.id); } }}
+                            placeholder="Write a comment..."
+                            style={{
+                              flex: 1,
+                              padding: '9px 14px',
+                              borderRadius: '999px',
+                              border: '1px solid var(--border)',
+                              background: 'var(--bg-secondary)',
+                              color: 'var(--ink-strong)',
+                              fontSize: '13px',
+                              outline: 'none'
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleWallComment(post.id)}
+                            style={{
+                              padding: '0 16px',
+                              borderRadius: '999px',
+                              background: '#1e5fd1',
+                              color: '#fff',
+                              border: 'none',
+                              fontSize: '13px',
+                              fontWeight: '700',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Send
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                )
+              })}
+
+              {insidersPosts.length > 4 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllWallPosts(s => !s)}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    borderRadius: '14px',
+                    backgroundColor: 'var(--bg-card)',
+                    border: '1px solid var(--border)',
+                    color: '#1e5fd1',
+                    fontSize: '13.5px',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
+                  }}
+                >
+                  {showAllWallPosts ? 'Show fewer posts ↑' : `Show all ${insidersPosts.length} posts ↓`}
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* Story Viewer Modal for Spotlight */}
+        {activeStoryHighlight && (
+          <StoryViewer
+            highlight={activeStoryHighlight}
+            onClose={() => setActiveStoryHighlight(null)}
+          />
+        )}
 
         {/* ─── HERO TITLE (Landing Page Poster) ─── */}
         <div style={{ width: '100%', padding: '0', backgroundColor: '#0178fd', flex: 1, position: 'relative', overflow: 'hidden' }}>
@@ -5504,10 +6276,11 @@ function App() {
       </section>
 
       {/* ═══════════════════════════════════════════════════════════════
-         COMMUNITY WALL
+         CUSTOMER REVIEWS STACK
          ═══════════════════════════════════════════════════════════════ */}
       <section id="reviews" className="community-wall-section cursor-pointer">
         <CommunityWall 
+          title="Customer Reviews"
           reviews={combinedReviews} 
           onBackgroundClick={() => {
             window.history.pushState({}, '', '/reviews');
@@ -6064,6 +6837,32 @@ function App() {
               </form>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Community Wall Toast Notification */}
+      {wallToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: 'fixed',
+            bottom: '92px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: '#0f172a',
+            color: '#fff',
+            padding: '10px 18px',
+            borderRadius: '999px',
+            fontSize: '13.5px',
+            fontWeight: '700',
+            zIndex: 999999,
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.25)',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          {wallToast}
         </div>
       )}
 

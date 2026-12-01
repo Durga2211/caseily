@@ -178,7 +178,7 @@ const S = {
   },
 };
 
-export default function CommunityWall({ reviews = REVIEWS_DATA, onBackgroundClick }) {
+export default function CommunityWall({ reviews = REVIEWS_DATA, onBackgroundClick, title = 'Community Wall' }) {
   const [activeFilter, setActiveFilter] = useState('All Reviews 💬');
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -226,7 +226,7 @@ export default function CommunityWall({ reviews = REVIEWS_DATA, onBackgroundClic
       <div style={S.header} onClick={(e) => e.stopPropagation()}>
         <div style={S.titleRow}>
           <div style={S.iconBubble}><MessageCircle size={22} strokeWidth={2.5} /></div>
-          <h2 style={S.title}>Community Wall</h2>
+          <h2 style={S.title}>{title}</h2>
         </div>
         <div style={S.pillRow}>
           {FILTERS.map(f => (

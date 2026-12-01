@@ -75,14 +75,18 @@ async def add_comment(post_id: str, request: Request):
 
 @router.post("/insiders")
 async def public_create_insider_post(
-    post_type: str = Form(...), # "text", "image"
-    content: str = Form(...),
-    author: str = Form("User"),
+    post_type: str = Form("text"), # "text", "image"
+    content: str = Form(""),
+    author: str = Form("Caseily Member"),
     images: List[UploadFile] = File(None),
 ):
-    """Create a new Insider post (Public)."""
+    """Create a new Community Wall / Insider post (Public)."""
+    import io
     if post_type not in ["text", "image"]:
-        raise HTTPException(status_code=400, detail="Invalid post type")
+        post_type = "image" if images else "text"
+
+    clean_content = (content or "").strip()
+    clean_author = (author or "Caseily Member").strip() or "Caseily Member"
 
     post_id = str(uuid.uuid4())[:8]
     image_filenames = []
@@ -93,17 +97,24 @@ async def public_create_insider_post(
                 ext = os.path.splitext(img.filename)[1] or ".png"
                 img_filename = f"insider_{post_id}_{i}{ext}"
                 try:
-                    if fs is not None:
-                        fs.put(img.file, filename=img_filename, content_type=img.content_type)
+                    file_bytes = await img.read()
+                    if file_bytes and fs is not None:
+                        fs.put(io.BytesIO(file_bytes), filename=img_filename, content_type=img.content_type or "image/jpeg")
                         image_filenames.append(img_filename)
-                except Exception:
-                    pass
+                except Exception as e:
+                    print("Insider image upload error:", e)
+
+    if not clean_content and not image_filenames:
+        raise HTTPException(status_code=400, detail="Post content or image is required")
+
+    if image_filenames and post_type == "text":
+        post_type = "image"
             
     post = {
         "id": post_id,
         "type": post_type,
-        "author": author,
-        "content": content.strip(),
+        "author": clean_author,
+        "content": clean_content,
         "images": image_filenames,
         "created_at": datetime.now().isoformat(),
         "likes": 0,
