@@ -5343,15 +5343,14 @@ function App() {
         </div>
 
         {/* ─── SPOTLIGHT SECTION (Moved from Insider Page to Main Page below Search Bar) ─── */}
-        <section id="highlights" className="highlights-section" style={{ padding: '12px 16px 4px', maxWidth: '460px', margin: '0 auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', padding: '0 4px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '18px' }}>✨</span>
-              <h2 className="highlights-title" style={{ fontSize: '18px', fontWeight: '900', margin: 0, background: 'linear-gradient(90deg, #f59e0b, #ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.3px' }}>Spotlight</h2>
-            </div>
+        <section id="highlights" className="highlights-section" style={{ padding: '14px 16px 6px', maxWidth: '460px', margin: '0 auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', padding: '0 2px' }}>
+            <h2 style={{ fontSize: '21px', fontWeight: '900', margin: 0, color: 'var(--ink-strong)', letterSpacing: '-0.5px' }}>
+              Spotlight
+            </h2>
             <button
               onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }}
-              style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '12px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
+              style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
             >
               Insider Hub →
             </button>
@@ -5410,8 +5409,12 @@ function App() {
           </div>
         </section>
 
-        {/* ─── QUICK LINKS BAR (3x3 Feature Grid of Services) ─── */}
-        <div className="quick-links-bar" style={{ margin: '6px auto 16px auto' }}>
+        {/* ─── UTILITIES SECTION (9 Service Blocks) ─── */}
+        <section id="utilities" style={{ maxWidth: '460px', margin: '4px auto 16px', padding: '0 16px', boxSizing: 'border-box', width: '100%' }}>
+          <h2 style={{ fontSize: '21px', fontWeight: '900', margin: '0 0 8px 2px', color: 'var(--ink-strong)', letterSpacing: '-0.5px' }}>
+            Utilities
+          </h2>
+          <div className="quick-links-bar" style={{ margin: '0 auto', padding: '4px 0 8px', maxWidth: '100%' }}>
           <button className="quick-link-btn" onClick={() => scrollTo('community-wall')}>
             <img src="/assets/icons/community-wall.svg" alt="Community Wall" className="quick-link-icon" />
             <span>Community Wall</span>
@@ -5454,6 +5457,7 @@ function App() {
             <span>Events</span>
           </button>
         </div>
+        </section>
 
         {/* ═══════════════════════════════════════════════════════════════
            TRENDING REELS / SHORTS (Between 9 service blocks and Create Post)
@@ -5540,9 +5544,9 @@ function App() {
 
         {/* ─── CREATE POST FEATURE (Below Reels & 9 service tiles) ─── */}
         <section id="create-post" style={{ width: '100%', maxWidth: '460px', margin: '4px auto 18px', padding: '0 16px', boxSizing: 'border-box' }}>
-          <h3 style={{ margin: '0 0 10px 2px', fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)', letterSpacing: '-0.3px' }}>
+          <h2 style={{ margin: '0 0 10px 2px', fontSize: '21px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.5px' }}>
             Create Post
-          </h3>
+          </h2>
 
           <div style={{
             backgroundColor: 'var(--bg-card)',
@@ -5776,12 +5780,12 @@ function App() {
           </div>
         </section>
 
-        {/* ─── COMMUNITY WALL FEED (Shows posts created above & Insider posts) ─── */}
+        {/* ─── COMMUNITY WALL FEED (Shows 2 posts & up to 2 comments preview) ─── */}
         <section id="community-wall" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 24px', padding: '0 16px', boxSizing: 'border-box' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', padding: '0 2px' }}>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)', letterSpacing: '-0.3px' }}>
+            <h2 style={{ margin: 0, fontSize: '21px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.5px' }}>
               Community Wall
-            </h3>
+            </h2>
             <button
               type="button"
               onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }}
@@ -5806,7 +5810,7 @@ function App() {
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {(showAllWallPosts ? insidersPosts : insidersPosts.slice(0, 4)).map(post => {
+              {(showAllWallPosts ? insidersPosts : insidersPosts.slice(0, 2)).map(post => {
                 const displayAuthor = post.author === 'Admin' ? 'CASEILYplus+' : (post.author || 'Caseily Member')
                 const isLiked = likedWallPosts.has(post.id)
                 const commentsList = post.comments || []
@@ -6026,6 +6030,29 @@ function App() {
                       </button>
                     </div>
 
+                    {/* Preview of up to 2 comments when not expanded */}
+                    {!isCommentsOpen && commentsList.length > 0 && (
+                      <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {commentsList.slice(0, 2).map((c, idx) => (
+                          <div key={c.id || idx} style={{ backgroundColor: 'var(--bg-secondary)', padding: '7px 11px', borderRadius: '11px', fontSize: '12.5px', lineHeight: '1.35' }}>
+                            <span style={{ fontWeight: '700', color: 'var(--ink-strong)', marginRight: '6px' }}>
+                              {c.author === 'Admin' ? 'CASEILYplus+' : (c.author || 'Guest')}
+                            </span>
+                            <span style={{ color: 'var(--ink)' }}>{c.text}</span>
+                          </div>
+                        ))}
+                        {commentsList.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() => setOpenCommentsPostId(post.id)}
+                            style={{ background: 'none', border: 'none', padding: '2px 4px', textAlign: 'left', color: '#1e5fd1', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+                          >
+                            View all {commentsList.length} comments →
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     {/* Inline Expandable Comments */}
                     {isCommentsOpen && (
                       <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
@@ -6107,7 +6134,7 @@ function App() {
                 )
               })}
 
-              {insidersPosts.length > 4 && (
+              {insidersPosts.length > 2 && (
                 <button
                   type="button"
                   onClick={() => setShowAllWallPosts(s => !s)}
@@ -6131,6 +6158,126 @@ function App() {
           )}
         </section>
 
+        {/* ═══════════════════════════════════════════════════════════════
+           EXPLORE SECTION (Rooms, Stage, Games)
+           ═══════════════════════════════════════════════════════════════ */}
+        <section id="explore" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 24px', padding: '0 16px', boxSizing: 'border-box' }}>
+          <h2 style={{ margin: '0 0 12px 2px', fontSize: '21px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.5px' }}>
+            Explore
+          </h2>
+
+          {/* 1. Explore Rooms */}
+          <div style={{ background: 'var(--bg-card)', borderRadius: '20px', padding: '16px 18px', marginBottom: '14px', boxShadow: '0 4px 18px rgba(0, 0, 0, 0.05)', border: '1px solid var(--border)' }}>
+            <div
+              onClick={() => { window.history.pushState({}, '', '/join-rooms'); setCurrentPath('/join-rooms'); window.scrollTo(0, 0); }}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', marginBottom: '12px' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{ fontSize: '22px' }}>🚪</span>
+                <div>
+                  <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)', margin: 0 }}>Rooms</h3>
+                  <div style={{ fontSize: '12px', color: 'var(--ink-muted)', fontWeight: '600', marginTop: '2px' }}>Connect with insiders</div>
+                </div>
+              </div>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+            <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+              {[
+                { name: 'Unboxing Videos', active: '25 users', emoji: '📦', id: 'unboxing' },
+                { name: 'Custom Orders', active: '10 users', emoji: '🎨', id: 'custom-orders' }
+              ].map((r) => (
+                <div
+                  key={r.id}
+                  onClick={() => { window.history.pushState({}, '', `/insider-room/${r.id}`); setCurrentPath(`/insider-room/${r.id}`); window.scrollTo(0, 0); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', background: 'var(--bg-secondary)', borderRadius: '14px', padding: '10px 14px', border: '1px solid var(--border)', whiteSpace: 'nowrap', flexShrink: 0 }}
+                >
+                  <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'var(--bg-card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>{r.emoji}</div>
+                  <div>
+                    <div style={{ fontSize: '13px', fontWeight: '700', color: 'var(--ink-strong)' }}>{r.name}</div>
+                    <div style={{ fontSize: '11px', color: '#10b981', fontWeight: '600' }}>● {r.active}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 2. Stage (Live Events) */}
+          <div id="stage" style={{ marginBottom: '14px' }}>
+            {liveEvents.length > 0 ? (
+              <div style={{ display: 'grid', gap: '12px' }}>
+                {liveEvents.map(ev => (
+                  <div
+                    key={ev.id}
+                    onClick={() => { setSelectedEvent(ev); window.history.pushState({}, '', '/stage-detail'); setCurrentPath('/stage-detail'); window.scrollTo(0, 0); }}
+                    style={{ background: 'var(--bg-card)', borderRadius: '20px', padding: '18px', boxShadow: '0 4px 18px rgba(0,0,0,0.06)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '10px', cursor: 'pointer' }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'linear-gradient(135deg, #ef4444, #f97316)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: '900', fontSize: '20px' }}>🎙️</div>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)' }}>{ev.title}</h3>
+                        <div style={{ fontSize: '12.5px', color: 'var(--ink-muted)', fontWeight: '600' }}>{ev.date} at {ev.time}</div>
+                      </div>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--ink-muted)' }}>{ev.description}</p>
+                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#1e3fd1', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span>📍</span> {ev.location}
+                    </div>
+                    {ev.video_url && (
+                      <div style={{ marginTop: '4px', padding: '12px', background: 'linear-gradient(135deg, #1d4ed8, #3b82f6)', color: '#fff', borderRadius: '12px', textAlign: 'center', fontWeight: '800', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                        <span style={{ width: '10px', height: '10px', background: '#ef4444', borderRadius: '50%' }}></span>
+                        Open Stage - Click to Join
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div
+                onClick={() => { setSelectedEvent({ id: 'general_stage', title: 'Open Stage', description: 'Hang out and chat!', location: 'Virtual', date: 'Always Open', time: '24/7' }); window.history.pushState({}, '', '/stage-detail'); setCurrentPath('/stage-detail'); window.scrollTo(0, 0); }}
+                style={{ padding: '26px 20px', background: 'linear-gradient(135deg, #1e3fd1, #3b82f6)', color: '#fff', borderRadius: '20px', textAlign: 'center', cursor: 'pointer', boxShadow: '0 10px 28px rgba(30, 63, 209, 0.25)', border: '1px solid rgba(255,255,255,0.2)' }}
+              >
+                <div style={{ fontSize: '42px', marginBottom: '8px' }}>🎭</div>
+                <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '900' }}>Stage — No events for now</h3>
+                <p style={{ fontSize: '13.5px', opacity: 0.92, marginTop: '6px', marginBottom: 0 }}>The stage is always open. Click to chat!</p>
+              </div>
+            )}
+          </div>
+
+          {/* 3. Insider Games */}
+          <div style={{ background: 'var(--bg-card)', borderRadius: '20px', padding: '16px 18px', boxShadow: '0 4px 18px rgba(0, 0, 0, 0.05)', border: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '20px' }}>🎮</span>
+                <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)', margin: 0 }}>Games</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => { window.history.pushState({}, '', '/insider-games'); setCurrentPath('/insider-games'); window.scrollTo(0, 0); }}
+                style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '20px', padding: '6px 12px', color: 'var(--accent)', fontWeight: '700', fontSize: '11.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+              >
+                VIEW ALL <span style={{ fontSize: '14px' }}>›</span>
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+              {[
+                { name: 'Tic Tac Toe', emoji: '❌', id: 'tic-tac-toe' },
+                { name: 'Connect Four', emoji: '🔴', id: 'connect-four' },
+                { name: 'Memory Match', emoji: '🃏', id: 'memory-match' },
+                { name: 'Water Sort', emoji: '🧪', id: 'water-sort' }
+              ].map((g) => (
+                <div
+                  key={g.id}
+                  onClick={() => { window.history.pushState({}, '', `/insider-game/${g.id}`); setCurrentPath(`/insider-game/${g.id}`); window.scrollTo(0, 0); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', background: 'var(--bg-secondary)', borderRadius: '14px', padding: '10px 14px', border: '1px solid var(--border)', whiteSpace: 'nowrap', flexShrink: 0 }}
+                >
+                  <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'var(--bg-card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>{g.emoji}</div>
+                  <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--ink-strong)' }}>{g.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* Story Viewer Modal for Spotlight */}
         {activeStoryHighlight && (
           <StoryViewer
@@ -6139,48 +6286,6 @@ function App() {
           />
         )}
       </div>
-
-      {/* ═══════════════════════════════════════════════════════════════
-         STAGE (LIVE EVENTS)
-         ═══════════════════════════════════════════════════════════════ */}
-      <section id="stage" style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-        <h2 style={{ fontSize: '24px', fontWeight: '900', color: 'var(--ink-strong)', marginBottom: '20px' }}>Stage</h2>
-        {liveEvents.length > 0 ? (
-          <div style={{ display: 'grid', gap: '20px' }}>
-            {liveEvents.map(ev => (
-              <div 
-                key={ev.id} 
-                onClick={() => { setSelectedEvent(ev); window.history.pushState({}, '', '/stage-detail'); setCurrentPath('/stage-detail'); window.scrollTo(0, 0); }}
-                style={{ background: 'var(--bg-card)', borderRadius: '20px', padding: '24px', boxShadow: '0 8px 30px rgba(0,0,0,0.12)', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px', cursor: 'pointer' }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #ef4444, #f97316)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: '900', fontSize: '20px' }}>🎙️</div>
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)' }}>{ev.title}</h3>
-                    <div style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>{ev.date} at {ev.time}</div>
-                  </div>
-                </div>
-                <p style={{ margin: 0, fontSize: '15px', color: 'var(--ink-muted)' }}>{ev.description}</p>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#1e3fd1', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>📍</span> {ev.location}
-                </div>
-                {ev.video_url && (
-                  <div style={{ marginTop: '12px', padding: '16px', background: 'linear-gradient(135deg, #1d4ed8, #3b82f6)', color: '#fff', borderRadius: '12px', textAlign: 'center', fontWeight: '800', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 4px 15px rgba(59, 130, 246, 0.3)' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '12px', height: '12px', background: '#ef4444', borderRadius: '50%' }}></span> 
-                    Open Stage - Click to Join
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div onClick={() => { setSelectedEvent({ id: 'general_stage', title: 'Open Stage', description: 'Hang out and chat!', location: 'Virtual', date: 'Always Open', time: '24/7' }); window.history.pushState({}, '', '/stage-detail'); setCurrentPath('/stage-detail'); window.scrollTo(0, 0); }} style={{ padding: '60px 20px', background: 'linear-gradient(135deg, #1e3fd1, #3b82f6)', color: '#fff', borderRadius: '24px', textAlign: 'center', cursor: 'pointer', boxShadow: '0 12px 40px rgba(59, 130, 246, 0.4)', border: '2px solid rgba(255,255,255,0.2)' }}>
-            <div style={{ fontSize: '64px', marginBottom: '16px' }}>🎭</div>
-            <h3 style={{ margin: 0, fontSize: '24px', fontWeight: '900' }}>No events for now</h3>
-            <p style={{ fontSize: '16px', opacity: 0.9, marginTop: '8px', marginBottom: 0 }}>The stage is always open. Click to chat!</p>
-          </div>
-        )}
-      </section>
 
       {/* ═══════════════════════════════════════════════════════════════
          CUSTOMER REVIEWS STACK
