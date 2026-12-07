@@ -4897,7 +4897,7 @@ function App() {
       {/* ─── DIWALI HEADER DECORATION (Toran & Twinkling Lights) ─── */}
       {DIWALI_THEME && <DiwaliHeaderDecoration />}
 
-      <div style={{ backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
+      <div id="track" style={{ backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
         {/* ─── NAVBAR ─── */}
         <nav className="navbar" style={{ backgroundColor: 'var(--bg-card)', borderBottom: '1px solid #e2e8f0' }}>
           <div className="navbar-left" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -5455,7 +5455,90 @@ function App() {
           </button>
         </div>
 
-        {/* ─── CREATE POST FEATURE (Below all 9 service tiles) ─── */}
+        {/* ═══════════════════════════════════════════════════════════════
+           TRENDING REELS / SHORTS (Between 9 service blocks and Create Post)
+           ═══════════════════════════════════════════════════════════════ */}
+        <section id="trending-reels" style={{ padding: '4px 16px 20px', maxWidth: '460px', margin: '0 auto', boxSizing: 'border-box', width: '100%' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '14px' }}>
+            <div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', fontSize: '11px', fontWeight: '800', letterSpacing: '0.5px', marginBottom: '4px' }}>
+                <span>🔥</span> CASEILY REELS
+              </div>
+              <h2 style={{ fontSize: '20px', fontWeight: '900', color: 'var(--ink-strong)', margin: 0, letterSpacing: '-0.4px' }}>
+                Shorts & Drops
+              </h2>
+              <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: 'var(--ink-light)' }}>
+                Real durability tests, color showcases, and community videos.
+              </p>
+            </div>
+            <button 
+              onClick={() => { window.history.pushState({}, '', '/reels'); setCurrentPath('/reels'); window.scrollTo(0, 0); }}
+              style={{ background: 'none', border: 'none', color: '#1e3fd1', fontWeight: '700', fontSize: '13.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: '4px 0', whiteSpace: 'nowrap' }}
+            >
+              Watch all <span>&rarr;</span>
+            </button>
+          </div>
+
+          {/* Reels Horizontal Scroll Container */}
+          <div style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: 'minmax(138px, 152px)', gap: '12px', overflowX: 'auto', paddingBottom: '8px', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
+            {computedAllReels.slice(0, 8).map((reel, idx) => (
+              <div
+                key={reel.id || idx}
+                onClick={() => {
+                  window.history.pushState({}, '', '/reels');
+                  setCurrentPath('/reels');
+                  window.scrollTo(0, 0);
+                }}
+                style={{
+                  position: 'relative',
+                  aspectRatio: '9/16',
+                  borderRadius: '16px',
+                  overflow: 'hidden',
+                  background: '#0b1120',
+                  cursor: 'pointer',
+                  scrollSnapAlign: 'start',
+                  boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
+                  transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.transform = 'translateY(-3px)'
+                  const v = e.currentTarget.querySelector('video')
+                  if (v) v.play().catch(() => {})
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.transform = 'translateY(0)'
+                  const v = e.currentTarget.querySelector('video')
+                  if (v) { v.pause(); v.currentTime = 0; }
+                }}
+              >
+                <video
+                  src={reel.videoSrc}
+                  poster={reel.thumbnailUrl}
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+                {/* Play Badge */}
+                <div style={{ position: 'absolute', top: '8px', right: '8px', width: '28px', height: '28px', borderRadius: '50%', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                </div>
+                {/* Overlay Gradient & Caption */}
+                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.2) 50%, transparent 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px', pointerEvents: 'none' }}>
+                  <div style={{ color: '#fff', fontSize: '12px', fontWeight: '700', lineHeight: 1.3, textShadow: '0 1px 3px rgba(0,0,0,0.7)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {reel.text}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px', color: 'rgba(255,255,255,0.85)', fontSize: '11px', fontWeight: '600' }}>
+                    <span>❤️</span> {reel.likes || 180 + idx * 25}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ─── CREATE POST FEATURE (Below Reels & 9 service tiles) ─── */}
         <section id="create-post" style={{ width: '100%', maxWidth: '460px', margin: '4px auto 18px', padding: '0 16px', boxSizing: 'border-box' }}>
           <h3 style={{ margin: '0 0 10px 2px', fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)', letterSpacing: '-0.3px' }}>
             Create Post
@@ -6055,100 +6138,7 @@ function App() {
             onClose={() => setActiveStoryHighlight(null)}
           />
         )}
-
-        {/* ─── HERO TITLE (Landing Page Poster) ─── */}
-        <div style={{ width: '100%', padding: '0', backgroundColor: '#0178fd', flex: 1, position: 'relative', overflow: 'hidden' }}>
-          <img src="/hero-image-v3.png" alt="Caseily Hero" style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'cover' }} />
-
-          {/* Minimal Diwali Celebration Accents on Original Hero */}
-          {DIWALI_THEME && (
-            <>
-              {/* Subtle floating diya - Top Left */}
-              <div className="floating-diya" style={{
-                position: 'absolute',
-                top: '12px',
-                left: '12px',
-                zIndex: 3,
-                filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.5))',
-                pointerEvents: 'none'
-              }}>
-                <svg width="34" height="34" viewBox="0 0 100 100">
-                  <ellipse cx="50" cy="65" rx="36" ry="16" fill="#EA580C" />
-                  <ellipse cx="50" cy="60" rx="30" ry="10" fill="#F5B301" />
-                  <path className="diya-flame" d="M50 20 C42 34 40 44 44 54 C48 60 52 60 56 54 C60 44 58 34 50 20 Z" fill="#FEF08A" />
-                </svg>
-              </div>
-
-              {/* Subtle floating diya - Top Right */}
-              <div className="floating-diya" style={{
-                position: 'absolute',
-                top: '16px',
-                right: '12px',
-                zIndex: 3,
-                animationDelay: '1.6s',
-                filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.5))',
-                pointerEvents: 'none'
-              }}>
-                <svg width="30" height="30" viewBox="0 0 100 100">
-                  <ellipse cx="50" cy="65" rx="36" ry="16" fill="#C2410C" />
-                  <ellipse cx="50" cy="60" rx="30" ry="10" fill="#F5B301" />
-                  <path className="diya-flame" d="M50 20 C42 34 40 44 44 54 C48 60 52 60 56 54 C60 44 58 34 50 20 Z" fill="#FEF08A" />
-                </svg>
-              </div>
-
-              {/* Minimal festive pill badge */}
-              <div style={{
-                position: 'absolute',
-                bottom: '12px',
-                right: '12px',
-                background: 'rgba(7, 13, 30, 0.8)',
-                backdropFilter: 'blur(8px)',
-                border: '1px solid #F5B301',
-                borderRadius: '999px',
-                padding: '4px 12px',
-                color: '#FDE047',
-                fontSize: '11px',
-                fontWeight: '800',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                boxShadow: '0 4px 14px rgba(0,0,0,0.35)',
-                zIndex: 3
-              }}>
-                <span>🪔</span>
-                <span>Happy Diwali · Code DIWALI26</span>
-              </div>
-            </>
-          )}
-        </div>
       </div>
-
-      <section id="track" style={{ position: 'relative', zIndex: 10, marginTop: '24px', padding: '0 20px 40px' }}>
-        
-        {/* ─── AUTO-MOVING PROMO CAROUSEL ─── */}
-        <div className="container" style={{ maxWidth: '800px', margin: '0 auto 24px auto' }}>
-          <div style={{ overflow: 'hidden', borderRadius: '32px', boxShadow: '0 12px 32px rgba(0,0,0,0.08)' }}>
-            <div style={{ 
-              display: 'flex', 
-              width: '200%', 
-              transform: `translateX(-${currentPromoIndex * 50}%)`, 
-              transition: 'transform 0.8s cubic-bezier(0.25, 1, 0.5, 1)' 
-            }}>
-              <div style={{ width: '50%', flexShrink: 0, aspectRatio: '16/9' }}>
-                <img src="/banner_wallet.png" alt="Caseilyplus+" style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }} />
-              </div>
-              <div style={{ width: '50%', flexShrink: 0, aspectRatio: '16/9' }}>
-                <img src="/banner_apple.png" alt="Apple Event" style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }} />
-              </div>
-            </div>
-          </div>
-        </div>
-          
-      </section>
-
-
-
-
 
       {/* ═══════════════════════════════════════════════════════════════
          STAGE (LIVE EVENTS)
@@ -6190,89 +6180,6 @@ function App() {
             <p style={{ fontSize: '16px', opacity: 0.9, marginTop: '8px', marginBottom: 0 }}>The stage is always open. Click to chat!</p>
           </div>
         )}
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-         TRENDING REELS / SHORTS (MAIN PAGE)
-         ═══════════════════════════════════════════════════════════════ */}
-      <section id="trending-reels" style={{ padding: '0 20px 24px', maxWidth: '800px', margin: '0 auto', boxSizing: 'border-box', width: '100%' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '14px' }}>
-          <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', fontSize: '11px', fontWeight: '800', letterSpacing: '0.5px', marginBottom: '4px' }}>
-              <span>🔥</span> CASEILY REELS
-            </div>
-            <h2 style={{ fontSize: '22px', fontWeight: '900', color: 'var(--ink-strong)', margin: 0, letterSpacing: '-0.5px' }}>
-              Shorts & Drops
-            </h2>
-            <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--ink-light)' }}>
-              Real durability tests, color showcases, and community videos.
-            </p>
-          </div>
-          <button 
-            onClick={() => { window.history.pushState({}, '', '/reels'); setCurrentPath('/reels'); window.scrollTo(0, 0); }}
-            style={{ background: 'none', border: 'none', color: '#1e3fd1', fontWeight: '700', fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 0' }}
-          >
-            Watch all <span>&rarr;</span>
-          </button>
-        </div>
-
-        {/* Reels Horizontal Scroll Container */}
-        <div style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: 'minmax(140px, 160px)', gap: '14px', overflowX: 'auto', paddingBottom: '10px', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
-          {computedAllReels.slice(0, 8).map((reel, idx) => (
-            <div
-              key={reel.id || idx}
-              onClick={() => {
-                window.history.pushState({}, '', '/reels');
-                setCurrentPath('/reels');
-                window.scrollTo(0, 0);
-              }}
-              style={{
-                position: 'relative',
-                aspectRatio: '9/16',
-                borderRadius: '16px',
-                overflow: 'hidden',
-                background: '#0b1120',
-                cursor: 'pointer',
-                scrollSnapAlign: 'start',
-                boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
-                transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.transform = 'translateY(-3px)'
-                const v = e.currentTarget.querySelector('video')
-                if (v) v.play().catch(() => {})
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.transform = 'translateY(0)'
-                const v = e.currentTarget.querySelector('video')
-                if (v) { v.pause(); v.currentTime = 0; }
-              }}
-            >
-              <video
-                src={reel.videoSrc}
-                poster={reel.thumbnailUrl}
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              />
-              {/* Play Badge */}
-              <div style={{ position: 'absolute', top: '8px', right: '8px', width: '28px', height: '28px', borderRadius: '50%', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-              </div>
-              {/* Overlay Gradient & Caption */}
-              <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.2) 50%, transparent 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px', pointerEvents: 'none' }}>
-                <div style={{ color: '#fff', fontSize: '12px', fontWeight: '700', lineHeight: 1.3, textShadow: '0 1px 3px rgba(0,0,0,0.7)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                  {reel.text}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px', color: 'rgba(255,255,255,0.85)', fontSize: '11px', fontWeight: '600' }}>
-                  <span>❤️</span> {reel.likes || 180 + idx * 25}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
       </section>
 
       {/* ═══════════════════════════════════════════════════════════════
