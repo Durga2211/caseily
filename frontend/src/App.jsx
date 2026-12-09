@@ -2175,6 +2175,16 @@ function App() {
   const [authMode, setAuthMode] = useState('login'); // 'login' or 'signup'
   const [authForm, setAuthForm] = useState({ name: '', phone: '', password: '' });
   const [authError, setAuthError] = useState('');
+  const [profileDevices, setProfileDevices] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('caseily_profile_devices'));
+      return Array.isArray(saved) && saved.length > 0 ? saved : ['iPhone 16 Pro Max', 'Apple Watch Ultra', 'AirPods Pro'];
+    } catch {
+      return ['iPhone 16 Pro Max', 'Apple Watch Ultra', 'AirPods Pro'];
+    }
+  });
+  const [activeProfileSheet, setActiveProfileSheet] = useState(null); // null | 'edit' | 'warranty' | 'saved' | 'compare' | 'settings'
+  const [profileEditDraft, setProfileEditDraft] = useState({ name: '', username: '', devicesText: '' });
 
   // ─── Diwali 2026 Minimal Festive State ─────────────────────────────────
   const [diwaliToast, setDiwaliToast] = useState('');
@@ -2835,7 +2845,7 @@ function App() {
 
   // ─── Scroll spy for mobile nav ────────────────────────────────────────
   useEffect(() => {
-    const sections = ['track', 'reviews', 'blog', 'community', 'faq']
+    const sections = ['track', 'utilities', 'explore', 'reviews', 'blog', 'faq']
     function onScroll() {
       for (const id of [...sections].reverse()) {
         const el = document.getElementById(id)
@@ -4897,667 +4907,1676 @@ function App() {
       {/* ─── DIWALI HEADER DECORATION (Toran & Twinkling Lights) ─── */}
       {DIWALI_THEME && <DiwaliHeaderDecoration />}
 
-      <div id="track" style={{ backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
-        {/* ─── NAVBAR ─── */}
-        <nav className="navbar" style={{ backgroundColor: 'var(--bg-card)', borderBottom: '1px solid #e2e8f0' }}>
-          <div className="navbar-left" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <button ref={notifRef} onClick={() => { setShowNotifDropdown(!showNotifDropdown); setHasUnread(false) }} style={{ background: 'none', border: 'none', cursor: 'pointer', position: 'relative', padding: '4px' }}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--ink-strong)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ animation: hasUnread ? 'swing 2s ease-in-out infinite' : 'none' }}>
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                </svg>
-                {hasUnread && <div style={{ position: 'absolute', top: 0, right: 0, width: '10px', height: '10px', backgroundColor: '#ef4444', borderRadius: '50%', border: '2px solid var(--bg-default)' }} />}
-              </button>
-              {showNotifDropdown && (
-                <div style={{ position: 'absolute', top: '40px', left: '0', width: '280px', backgroundColor: 'var(--bg-card)', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.2)', padding: '16px', zIndex: 999999, border: '1px solid var(--nav-border)', animation: 'slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1)', isolation: 'isolate' }}>
-                  <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', fontWeight: '800', color: 'var(--ink-strong)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Notifications</h4>
-                  {notifications.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {notifications.map(n => (
-                        <div key={n.id} style={{ padding: '10px', backgroundColor: 'var(--bg-secondary)', borderRadius: '8px', fontSize: '14px', color: 'var(--ink-strong)', fontWeight: '500' }}>
-                          {n.text}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p style={{ margin: 0, fontSize: '13px', color: '#64748b', textAlign: 'center', padding: '10px 0' }}>No new notifications</p>
-                  )}
-                </div>
-              )}
-            </div>
-            <div className="desktop-logo" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => { window.history.pushState({}, '', '/'); setCurrentPath('/') }}>
-              <span style={{ color: '#1e3fd1', fontWeight: 900, fontSize: 'clamp(20px, 4vw, 28px)', fontFamily: '"Poppins", sans-serif', textTransform: 'uppercase' }}>CASEILY</span>
-              <span style={{ color: 'var(--ink-strong)', fontWeight: 700, fontSize: 'clamp(16px, 3vw, 22px)', fontFamily: '"Poppins", sans-serif', marginLeft: '2px' }}>insider</span>
-            </div>
-          </div>
-          <div className="navbar-links">
-            {['track','reviews','blog','community','faq'].map(id => (
-              <button key={id} className={`navbar-link ${activeSection === id ? 'active' : ''}`} onClick={() => scrollTo(id)} style={{ color: 'var(--ink-strong)' }}>
-                {id.charAt(0).toUpperCase() + id.slice(1)}
-              </button>
-            ))}
-          </div>
-          <div className="navbar-right">
-            <button className="theme-toggle" onClick={translateToHindi} aria-label="Translate to Hindi" title="Translate to Hindi" style={{ marginRight: '8px', color: 'var(--ink-strong)' }}>
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
-            </button>
-            <button className="theme-toggle" onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" title={DIWALI_THEME ? "Diwali Theme Toggle" : "Toggle Theme"} style={{ color: 'var(--ink-strong)' }}>
-              {DIWALI_THEME ? (theme === 'light' ? '🪔' : '☀️') : (theme === 'light' ? '🌙' : '☀️')}
-            </button>
-            <button onClick={() => setShowAuthModal(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '20px', color: 'var(--ink-strong)', marginRight: '8px' }} title="Profile">
-              👤
-            </button>
-            <a href="https://wa.me/919987759591" target="_blank" rel="noopener noreferrer" className="navbar-cta" style={{ backgroundColor: '#bfdbfe', color: 'var(--ink-strong)' }}>Contact us</a>
-          </div>
-        </nav>
-
-        {/* ─── MOBILE HEADER ─── */}
-        <div className="mobile-app-header" style={{ justifyContent: 'space-between', backgroundColor: 'var(--bg-card)', padding: '12px 16px', width: '100%', boxSizing: 'border-box', position: 'relative', zIndex: 50, borderBottom: '1px solid #e2e8f0', marginBottom: 0 }}>
-          <div ref={notifRef} style={{ display: 'flex', alignItems: 'center', flex: 1, position: 'relative' }}>
-            <button onClick={() => { setShowNotifDropdown(!showNotifDropdown); setHasUnread(false) }} style={{ background: 'none', border: 'none', cursor: 'pointer', position: 'relative', padding: '4px' }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--ink-strong)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ animation: hasUnread ? 'swing 2s ease-in-out infinite' : 'none' }}>
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-              </svg>
-              {hasUnread && <div style={{ position: 'absolute', top: 0, right: 0, width: '10px', height: '10px', backgroundColor: '#ef4444', borderRadius: '50%', border: '2px solid var(--bg-default)' }} />}
-            </button>
-            {showNotifDropdown && (
-              <div style={{ position: 'absolute', top: '40px', left: '0', width: '280px', backgroundColor: 'var(--bg-card)', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.2)', padding: '16px', zIndex: 999999, border: '1px solid var(--nav-border)', animation: 'slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1)', isolation: 'isolate' }}>
-                <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', fontWeight: '800', color: 'var(--ink-strong)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Notifications</h4>
-                {notifications.length > 0 ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '300px', overflowY: 'auto' }}>
-                    {notifications.map(n => (
-                      <div key={n.id} style={{ padding: '10px', backgroundColor: 'var(--bg-secondary)', borderRadius: '8px', fontSize: '14px', color: 'var(--ink-strong)', fontWeight: '500' }}>
-                        {n.text}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p style={{ margin: 0, fontSize: '13px', color: '#64748b', textAlign: 'center', padding: '10px 0' }}>No new notifications</p>
-                )}
-              </div>
-            )}
-          </div>
-          <div className="desktop-logo" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap' }} onClick={() => { window.history.pushState({}, '', '/'); setCurrentPath('/') }}>
-            <span style={{ color: '#1e3fd1', fontWeight: 900, fontSize: 'clamp(16px, 4vw, 22px)', fontFamily: '"Poppins", sans-serif', textTransform: 'uppercase' }}>CASEILY</span>
-            <span style={{ color: 'var(--ink-strong)', fontWeight: 700, fontSize: 'clamp(14px, 3vw, 18px)', fontFamily: '"Poppins", sans-serif', marginLeft: '2px' }}>insider</span>
-          </div>
-          
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, justifyContent: 'flex-end', position: 'relative' }} ref={shortcutRef}>
-            <button onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')} aria-label="Toggle theme" title={DIWALI_THEME ? "Diwali Theme Toggle" : "Toggle Theme"} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', fontSize: '20px', display: 'flex', alignItems: 'center' }}>
-              {DIWALI_THEME ? (theme === 'light' ? '🪔' : '☀️') : (theme === 'light' ? '🌙' : '☀️')}
-            </button>
-            <button
-              onClick={() => setShortcutMenuOpen(o => !o)}
-              aria-label="Profile and menu"
-              title="Profile & Options"
+      {currentPath === '/explore' ? (
+        <div className="explore-page-enter" style={{ minHeight: '100vh', background: 'var(--bg-default)', position: 'relative', zIndex: 1 }}>
+          {/* Explore Top Header matching reference */}
+          <header
+            style={{
+              background: 'radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.34), transparent 55%), radial-gradient(circle at 82% 30%, rgba(16, 185, 129, 0.2), transparent 50%), linear-gradient(165deg, #0b1120 0%, #172554 55%, #1e3a8a 100%)',
+              paddingBottom: '34px',
+              color: '#ffffff',
+              position: 'relative',
+              overflow: 'hidden'
+            }}
+          >
+            {/* Top Brand Bar */}
+            <div
+              onClick={() => { window.history.pushState({}, '', '/'); setCurrentPath('/'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                padding: '4px',
-                color: shortcutMenuOpen ? '#1e5fd1' : 'var(--ink-strong)',
+                background: 'linear-gradient(90deg, rgba(29, 78, 216, 0.85), rgba(37, 99, 235, 0.9), rgba(29, 78, 216, 0.85))',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                padding: '10px 16px',
                 display: 'flex',
                 alignItems: 'center',
-                transition: 'color 0.15s ease'
+                justifyContent: 'center',
+                cursor: 'pointer',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.14)',
+                userSelect: 'none'
               }}
             >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-            </button>
+              <span style={{ color: '#ffffff', fontWeight: 900, fontSize: '18px', fontFamily: '"Poppins", sans-serif', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                CASEILY
+              </span>
+              <span style={{ color: 'rgba(255, 255, 255, 0.88)', fontWeight: 400, fontSize: '16px', fontFamily: '"Poppins", sans-serif', marginLeft: '1px' }}>
+                insider
+              </span>
+            </div>
 
-            {/* Profile Dropdown Menu (Contains Profile actions + Previous 3-dot items) */}
-            {shortcutMenuOpen && (
-              <div style={{
-                position: 'absolute',
-                right: 0,
-                top: '44px',
-                backgroundColor: 'var(--bg-card)',
-                borderRadius: '16px',
-                boxShadow: '0 8px 30px rgba(0,0,0,0.18)',
-                padding: '8px',
-                width: '190px',
-                zIndex: 100,
-                border: '1px solid var(--border)',
-                display: 'flex',
-                flexDirection: 'column',
-                animation: 'slideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+            {/* Bold EXPLORE Title */}
+            <div style={{ maxWidth: '460px', margin: '0 auto', padding: '18px 20px 6px', boxSizing: 'border-box' }}>
+              <h1 style={{
+                margin: 0,
+                fontSize: '30px',
+                fontWeight: '900',
+                letterSpacing: '-0.6px',
+                color: '#ffffff',
+                textShadow: '0 2px 12px rgba(0,0,0,0.28)'
               }}>
-                {/* Account / Login Section */}
-                {currentUser ? (
-                  <div style={{ padding: '8px 12px 10px', borderBottom: '1px solid var(--border)', marginBottom: '4px' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--ink-faint)', textTransform: 'uppercase', fontWeight: '800', letterSpacing: '0.4px' }}>Signed in as</div>
-                    <div style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--ink-strong)', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {currentUser.name || currentUser.phone || 'Caseily Member'}
+                EXPLORE
+              </h1>
+            </div>
+          </header>
+
+          {/* Curved Apple-Glass Content Sheet */}
+          <div
+            className="apple-glass-sheet"
+            style={{
+              borderTopLeftRadius: '28px',
+              borderTopRightRadius: '28px',
+              marginTop: '-22px',
+              padding: '18px 16px 115px',
+              minHeight: 'calc(100vh - 120px)',
+              position: 'relative',
+              zIndex: 10,
+              boxSizing: 'border-box'
+            }}
+          >
+            <div style={{ maxWidth: '460px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+
+              {/* ── BLOCK 1: ENTER ROOMS (Full-Width Royal Blue Card) ── */}
+              <div
+                className="explore-bento-card explore-block-1"
+                onClick={() => { window.history.pushState({}, '', '/join-rooms'); setCurrentPath('/join-rooms'); window.scrollTo(0, 0); }}
+                style={{
+                  background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 55%, #1e40af 100%)',
+                  borderRadius: '24px',
+                  padding: '18px 16px 14px',
+                  color: '#ffffff',
+                  cursor: 'pointer',
+                  boxShadow: '0 14px 32px rgba(30, 64, 175, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
+                  border: '1px solid rgba(255, 255, 255, 0.24)',
+                  position: 'relative',
+                  overflow: 'hidden'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  {/* 3D Layered Speech Bubbles Graphic */}
+                  <div style={{ width: '66px', height: '66px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+                      <defs>
+                        <linearGradient id="bubbleBackGrad" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stopColor="#64748b" />
+                          <stop offset="100%" stopColor="#334155" />
+                        </linearGradient>
+                        <linearGradient id="bubbleFrontGrad" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stopColor="#93c5fd" />
+                          <stop offset="100%" stopColor="#3b82f6" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M24 22h28a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6h-5l4 7-11-7H24a6 6 0 0 1-6-6V28a6 6 0 0 1 6-6z" fill="url(#bubbleBackGrad)" opacity="0.9" />
+                      <rect x="6" y="12" width="38" height="28" rx="9" fill="url(#bubbleFrontGrad)" />
+                      <path d="M16 40l-5 8 12-8H16z" fill="#3b82f6" />
+                      <rect x="14" y="21" width="18" height="3.2" rx="1.6" fill="#ffffff" />
+                      <rect x="14" y="28" width="22" height="3.2" rx="1.6" fill="rgba(255,255,255,0.85)" />
+                    </svg>
+                  </div>
+
+                  {/* Title, Avatars, Enter Button */}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                      <div>
+                        <h2 style={{ margin: 0, fontSize: '19px', fontWeight: '900', letterSpacing: '-0.3px', color: '#ffffff' }}>
+                          Enter Rooms
+                        </h2>
+                        {/* Overlapping Insider Avatars */}
+                        <div style={{ display: 'flex', alignItems: 'center', marginTop: '6px' }}>
+                          {['A', 'R', 'K', 'M'].map((init, i) => (
+                            <div
+                              key={init}
+                              style={{
+                                width: '24px',
+                                height: '24px',
+                                borderRadius: '50%',
+                                background: ['#f59e0b', '#10b981', '#ec4899', '#38bdf8'][i],
+                                border: '2px solid #1d4ed8',
+                                marginLeft: i === 0 ? 0 : '-7px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: '10.5px',
+                                fontWeight: '800',
+                                color: '#fff',
+                                boxShadow: '0 2px 6px rgba(0,0,0,0.2)'
+                              }}
+                            >
+                              {init}
+                            </div>
+                          ))}
+                          <span style={{ fontSize: '11px', fontWeight: '700', color: 'rgba(255,255,255,0.9)', marginLeft: '6px' }}>
+                            35+ live
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); window.history.pushState({}, '', '/join-rooms'); setCurrentPath('/join-rooms'); window.scrollTo(0, 0); }}
+                        style={{
+                          background: '#ffffff',
+                          color: '#0f172a',
+                          border: 'none',
+                          borderRadius: '999px',
+                          padding: '8px 14px',
+                          fontSize: '13px',
+                          fontWeight: '800',
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                          boxShadow: '0 4px 12px rgba(15, 23, 42, 0.2)',
+                          flexShrink: 0
+                        }}
+                      >
+                        Enter →
+                      </button>
                     </div>
+
+                    <p style={{ margin: '7px 0 0', fontSize: '12px', color: 'rgba(255,255,255,0.9)', lineHeight: 1.35, fontWeight: '500' }}>
+                      Join active community discussions · Connect with insiders
+                    </p>
+                  </div>
+                </div>
+
+                {/* Live Rooms Quick Pills copied from Explore Rooms */}
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    display: 'flex',
+                    gap: '8px',
+                    marginTop: '12px',
+                    paddingTop: '11px',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.18)',
+                    overflowX: 'auto',
+                    scrollbarWidth: 'none'
+                  }}
+                >
+                  {[
+                    { name: 'Unboxing Videos', active: '25 users', emoji: '📦', id: 'unboxing' },
+                    { name: 'Custom Orders', active: '10 users', emoji: '🎨', id: 'custom-orders' }
+                  ].map((r) => (
                     <button
+                      key={r.id}
                       type="button"
-                      onClick={() => { setShortcutMenuOpen(false); setCurrentUser(null); }}
+                      onClick={() => { window.history.pushState({}, '', `/insider-room/${r.id}`); setCurrentPath(`/insider-room/${r.id}`); window.scrollTo(0, 0); }}
                       style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: '6px 0 0 0',
-                        fontSize: '12px',
-                        color: '#ef4444',
-                        cursor: 'pointer',
-                        fontWeight: '700',
+                        flex: 1,
+                        minWidth: '150px',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '4px'
+                        gap: '8px',
+                        background: 'rgba(255, 255, 255, 0.16)',
+                        backdropFilter: 'blur(12px)',
+                        WebkitBackdropFilter: 'blur(12px)',
+                        border: '1px solid rgba(255, 255, 255, 0.26)',
+                        borderRadius: '14px',
+                        padding: '7px 10px',
+                        color: '#ffffff',
+                        cursor: 'pointer',
+                        textAlign: 'left'
                       }}
                     >
-                      Log out
+                      <span style={{ fontSize: '17px', flexShrink: 0 }}>{r.emoji}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '12px', fontWeight: '800', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {r.name}
+                        </div>
+                        <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#6ee7b7' }}>
+                          ● {r.active}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* ── BLOCKS 2 & 3: 2-COLUMN BENTO GRID (STAGE + GAMES) ── */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+
+                {/* Left Card: STAGE */}
+                <div
+                  className="explore-bento-card explore-block-2 explore-stage-card"
+                  onClick={() => {
+                    const ev = liveEvents.length > 0
+                      ? liveEvents[0]
+                      : { id: 'general_stage', title: 'Open Stage', description: 'Hang out and chat!', location: 'Virtual', date: 'Always Open', time: '24/7' };
+                    setSelectedEvent(ev);
+                    window.history.pushState({}, '', '/stage-detail');
+                    setCurrentPath('/stage-detail');
+                    window.scrollTo(0, 0);
+                  }}
+                  style={{
+                    borderRadius: '22px',
+                    padding: '15px 14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
+                    position: 'relative',
+                    minHeight: '228px',
+                    boxSizing: 'border-box'
+                  }}
+                >
+                  {/* Top Row: • LIVE badge */}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '2px' }}>
+                    <span style={{
+                      background: 'rgba(255, 255, 255, 0.85)',
+                      color: liveEvents.length > 0 ? '#0284c7' : '#0f766e',
+                      padding: '3px 9px',
+                      borderRadius: '999px',
+                      fontSize: '10px',
+                      fontWeight: '800',
+                      letterSpacing: '0.4px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      boxShadow: '0 2px 6px rgba(0,0,0,0.06)'
+                    }}>
+                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: liveEvents.length > 0 ? '#ef4444' : '#0ea5e9' }} />
+                      {liveEvents.length > 0 ? 'LIVE' : 'OPEN'}
+                    </span>
+                  </div>
+
+                  {/* 3D Microphone Graphic */}
+                  <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0 10px' }}>
+                    <svg width="58" height="58" viewBox="0 0 64 64" fill="none">
+                      <defs>
+                        <linearGradient id="micBody" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stopColor="#64748b" />
+                          <stop offset="100%" stopColor="#334155" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M14 22c-3 4-3 12 0 16M19 25c-2 2.8-2 7.2 0 10" stroke="#2563eb" strokeWidth="2.8" strokeLinecap="round" opacity="0.75" />
+                      <path d="M50 22c3 4 3 12 0 16M45 25c2 2.8 2 7.2 0 10" stroke="#2563eb" strokeWidth="2.8" strokeLinecap="round" opacity="0.75" />
+                      <rect x="24" y="11" width="16" height="26" rx="8" fill="url(#micBody)" />
+                      <line x1="28" y1="19" x2="36" y2="19" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" />
+                      <line x1="28" y1="24" x2="36" y2="24" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" />
+                      <line x1="28" y1="29" x2="36" y2="29" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" />
+                      <path d="M19 30v2a13 13 0 0 0 26 0v-2" stroke="#334155" strokeWidth="3.2" strokeLinecap="round" />
+                      <line x1="32" y1="45" x2="32" y2="53" stroke="#334155" strokeWidth="3.2" strokeLinecap="round" />
+                      <line x1="24" y1="53" x2="40" y2="53" stroke="#334155" strokeWidth="3.5" strokeLinecap="round" />
+                    </svg>
+                  </div>
+
+                  {/* Copy + CTA */}
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '19px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.3px' }}>
+                      Stage
+                    </h3>
+                    <p style={{ margin: '4px 0 12px', fontSize: '12px', color: 'var(--ink-muted)', lineHeight: 1.35, fontWeight: '600' }}>
+                      {liveEvents.length > 0 ? liveEvents[0].title : 'Open Stage · Tap to hang out & chat!'}
+                    </p>
+                    <button
+                      type="button"
+                      style={{
+                        width: '100%',
+                        padding: '9px 12px',
+                        borderRadius: '999px',
+                        background: '#1e293b',
+                        color: '#ffffff',
+                        border: 'none',
+                        fontSize: '13px',
+                        fontWeight: '800',
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.2)'
+                      }}
+                    >
+                      {liveEvents.length > 0 ? 'Join Stage' : 'Go Live'}
                     </button>
                   </div>
-                ) : (
+                </div>
+
+                {/* Right Card: GAMES */}
+                <div
+                  className="explore-bento-card explore-block-3 explore-games-card"
+                  onClick={() => { window.history.pushState({}, '', '/insider-games'); setCurrentPath('/insider-games'); window.scrollTo(0, 0); }}
+                  style={{
+                    borderRadius: '22px',
+                    padding: '15px 14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
+                    minHeight: '228px',
+                    boxSizing: 'border-box'
+                  }}
+                >
+                  {/* Top spacer to align cleanly with Stage card badge */}
+                  <div style={{ height: '18px' }} />
+
+                  {/* 3D Dual-Tone Gamepad Graphic */}
+                  <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0 10px' }}>
+                    <svg width="64" height="58" viewBox="0 0 68 60" fill="none">
+                      <defs>
+                        <linearGradient id="padLeft" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#60a5fa" />
+                          <stop offset="100%" stopColor="#2563eb" />
+                        </linearGradient>
+                        <linearGradient id="padRight" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#475569" />
+                          <stop offset="100%" stopColor="#1e293b" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M34 15H20c-7 0-12.5 5.5-14 14l-1.5 9c-.9 5.2 3.2 9.5 7.8 8 2.8-.9 5.5-3.8 7.7-7h14V15z" fill="url(#padLeft)" />
+                      <path d="M34 15h14c7 0 12.5 5.5 14 14l1.5 9c.9 5.2-3.2 9.5-7.8 8-2.8-.9-5.5-3.8-7.7-7H34V15z" fill="url(#padRight)" />
+                      <rect x="17" y="23" width="3.5" height="10" rx="1.5" fill="#e0f2fe" />
+                      <rect x="13.8" y="26.2" width="10" height="3.5" rx="1.5" fill="#e0f2fe" />
+                      <circle cx="48" cy="24" r="2.1" fill="#ffffff" />
+                      <circle cx="52" cy="28" r="2.1" fill="#e2e8f0" />
+                      <circle cx="44" cy="28" r="2.1" fill="#e2e8f0" />
+                      <circle cx="48" cy="32" r="2.1" fill="#ffffff" />
+                    </svg>
+                  </div>
+
+                  {/* Copy + CTA */}
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <h3 style={{ margin: 0, fontSize: '19px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.3px' }}>
+                        Games
+                      </h3>
+                      <span style={{
+                        background: 'rgba(255, 255, 255, 0.78)',
+                        color: '#334155',
+                        padding: '2px 7px',
+                        borderRadius: '999px',
+                        fontSize: '9.5px',
+                        fontWeight: '800',
+                        whiteSpace: 'nowrap'
+                      }}>
+                        Win Points
+                      </span>
+                    </div>
+                    <p style={{ margin: '4px 0 12px', fontSize: '12px', color: 'var(--ink-muted)', lineHeight: 1.35, fontWeight: '600' }}>
+                      Play interactive games
+                    </p>
+                    <button
+                      type="button"
+                      style={{
+                        width: '100%',
+                        padding: '9px 12px',
+                        borderRadius: '999px',
+                        background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+                        color: '#ffffff',
+                        border: 'none',
+                        fontSize: '13px',
+                        fontWeight: '800',
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)'
+                      }}
+                    >
+                      Play
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* ── BLOCK 4: QUICK PLAY GAMES STRIP (Copied from Explore Section) ── */}
+              <div className="apple-glass-card explore-block-3" style={{ borderRadius: '20px', padding: '14px 14px 12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '17px' }}>🎮</span>
+                    <span style={{ fontSize: '14.5px', fontWeight: '800', color: 'var(--ink-strong)' }}>Quick Play</span>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => { setShortcutMenuOpen(false); setAuthMode('login'); setShowAuthModal(true); }}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      padding: '10px 12px',
-                      textAlign: 'left',
-                      fontSize: '14px',
-                      fontWeight: '700',
-                      cursor: 'pointer',
-                      borderRadius: '8px',
-                      color: '#1e5fd1',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px'
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                    onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                    onClick={() => { window.history.pushState({}, '', '/insider-games'); setCurrentPath('/insider-games'); window.scrollTo(0, 0); }}
+                    style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '20px', padding: '5px 10px', color: 'var(--accent)', fontWeight: '700', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' }}
                   >
-                    <span>👤</span> Log In / Sign Up
+                    VIEW ALL <span style={{ fontSize: '13px' }}>›</span>
                   </button>
-                )}
-
-                <div style={{ height: '1px', backgroundColor: 'var(--border)', margin: '4px 0' }} />
-
-                {/* Items previously in the 3-dot menu */}
-                <button
-                  type="button"
-                  onClick={() => { setShortcutMenuOpen(false); translateToHindi(); }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: '10px 12px',
-                    textAlign: 'left',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    borderRadius: '8px',
-                    color: 'var(--ink-strong)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                  onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                >
-                  <span>🌐</span> Change lang
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShortcutMenuOpen(false); scrollTo('what-we-provide'); }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: '10px 12px',
-                    textAlign: 'left',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    borderRadius: '8px',
-                    color: 'var(--ink-strong)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                  onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                >
-                  <span>ℹ️</span> About us
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShortcutMenuOpen(false); scrollTo('faq'); }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: '10px 12px',
-                    textAlign: 'left',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    borderRadius: '8px',
-                    color: 'var(--ink-strong)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                  onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                >
-                  <span>❓</span> FAQ
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShortcutMenuOpen(false); window.open('https://twitter.com/caseily', '_blank'); }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: '10px 12px',
-                    textAlign: 'left',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    borderRadius: '8px',
-                    color: 'var(--ink-strong)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                  onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                >
-                  <span>🐦</span> Follow us
-                </button>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+                  {[
+                    { name: 'Tic Tac Toe', emoji: '❌', id: 'tic-tac-toe' },
+                    { name: 'Connect Four', emoji: '🔴', id: 'connect-four' },
+                    { name: 'Memory Match', emoji: '🃏', id: 'memory-match' },
+                    { name: 'Water Sort', emoji: '🧪', id: 'water-sort' }
+                  ].map((g) => (
+                    <div
+                      key={g.id}
+                      onClick={() => { window.history.pushState({}, '', `/insider-game/${g.id}`); setCurrentPath(`/insider-game/${g.id}`); window.scrollTo(0, 0); }}
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', background: 'var(--bg-secondary)', borderRadius: '12px', padding: '8px 12px', border: '1px solid var(--border)', whiteSpace: 'nowrap', flexShrink: 0 }}
+                    >
+                      <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: 'var(--bg-card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px' }}>{g.emoji}</div>
+                      <span style={{ fontSize: '12.5px', fontWeight: '700', color: 'var(--ink-strong)' }}>{g.name}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            )}
+
+            </div>
           </div>
         </div>
+      ) : currentPath === '/hub' ? (
+        <div className="explore-page-enter" style={{ minHeight: '100vh', background: 'var(--bg-default)', position: 'relative', zIndex: 1 }}>
+          {/* Hub Header */}
+          <header
+            style={{
+              background: 'radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.34), transparent 55%), radial-gradient(circle at 82% 30%, rgba(99, 102, 241, 0.24), transparent 50%), linear-gradient(165deg, #0b1120 0%, #172554 55%, #1e3a8a 100%)',
+              paddingBottom: '34px',
+              color: '#ffffff',
+              position: 'relative',
+              overflow: 'hidden'
+            }}
+          >
+            <div
+              onClick={() => { window.history.pushState({}, '', '/'); setCurrentPath('/'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+              style={{
+                background: 'linear-gradient(90deg, rgba(29, 78, 216, 0.85), rgba(37, 99, 235, 0.9), rgba(29, 78, 216, 0.85))',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                padding: '10px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.14)',
+                userSelect: 'none'
+              }}
+            >
+              <span style={{ color: '#ffffff', fontWeight: 900, fontSize: '18px', fontFamily: '"Poppins", sans-serif', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                CASEILY
+              </span>
+              <span style={{ color: 'rgba(255, 255, 255, 0.88)', fontWeight: 400, fontSize: '16px', fontFamily: '"Poppins", sans-serif', marginLeft: '1px' }}>
+                insider
+              </span>
+            </div>
 
-        {/* ─── ANNOUNCEMENT BAR ─── */}
-        <div className={DIWALI_THEME ? "diwali-ticker-bar" : ""} style={{ width: '100%', backgroundColor: DIWALI_THEME ? '#0b1533' : '#1e3a8a', color: '#ffffff', padding: DIWALI_THEME ? '9px 0' : '8px 0', overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
-          <marquee scrollamount={DIWALI_THEME ? "10" : "12"} style={{ fontSize: '13px', fontWeight: 'bold', letterSpacing: DIWALI_THEME ? '0.08em' : '0.1em', textTransform: 'uppercase', width: '100%', color: DIWALI_THEME ? '#FDE047' : '#ffffff' }}>
-            {DIWALI_THEME ? (
-              <>🪔 {DIWALI_CONFIG.tickerText} 🪔 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 🪔 {DIWALI_CONFIG.tickerText} 🪔</>
-            ) : (
-              <>🎉 FLAT 21% OFFER ON ALL SILICON CASES — GET YOURS NOW 🎉 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 🎉 FLAT 21% OFFER ON ALL SILICON CASES — GET YOURS NOW 🎉</>
-            )}
-          </marquee>
-        </div>
+            <div style={{ maxWidth: '460px', margin: '0 auto', padding: '18px 20px 6px', boxSizing: 'border-box' }}>
+              <h1 style={{
+                margin: 0,
+                fontSize: '30px',
+                fontWeight: '900',
+                letterSpacing: '-0.6px',
+                color: '#ffffff',
+                textShadow: '0 2px 12px rgba(0,0,0,0.28)'
+              }}>
+                HUB
+              </h1>
+            </div>
+          </header>
 
-        {/* ─── MINIMAL SEARCH BAR (Between Header and Landing Page Poster) ─── */}
-        <div ref={siteSearchRef} style={{ width: '100%', maxWidth: '420px', margin: '14px auto 6px', padding: '0 16px', boxSizing: 'border-box', position: 'relative', zIndex: 40 }}>
-          <form onSubmit={handleSiteSearchSubmit} style={{ position: 'relative', width: '100%' }}>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              backgroundColor: 'var(--bg-card)',
-              borderRadius: '999px',
-              padding: '0 14px',
-              height: '46px',
-              boxShadow: siteSearchFocused 
-                ? '0 4px 18px rgba(30, 95, 209, 0.18)' 
-                : '0 2px 8px rgba(0, 0, 0, 0.05)',
-              border: siteSearchFocused 
-                ? '1.5px solid #1e5fd1' 
-                : '1px solid var(--border)',
-              transition: 'all 0.2s ease',
-              gap: '10px'
-            }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={siteSearchFocused ? '#1e5fd1' : 'var(--ink-faint)'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-              <input
-                type="text"
-                value={siteSearchQuery}
-                onChange={e => setSiteSearchQuery(e.target.value)}
-                onFocus={() => setSiteSearchFocused(true)}
-                placeholder="Search cases, tracking, reviews, reels..."
+          {/* Curved Apple-Glass Sheet with Utilities */}
+          <div
+            className="apple-glass-sheet"
+            style={{
+              borderTopLeftRadius: '28px',
+              borderTopRightRadius: '28px',
+              marginTop: '-22px',
+              padding: '18px 16px 115px',
+              minHeight: 'calc(100vh - 120px)',
+              position: 'relative',
+              zIndex: 10,
+              boxSizing: 'border-box'
+            }}
+          >
+            <div style={{ maxWidth: '460px', margin: '0 auto' }}>
+              <section id="utilities" className="explore-block-1" style={{ width: '100%' }}>
+                <h2 style={{ fontSize: '20px', fontWeight: '900', margin: '0 0 12px 2px', color: 'var(--ink-strong)', letterSpacing: '-0.4px' }}>
+                  Utilities
+                </h2>
+                <div className="quick-links-bar" style={{ margin: '0 auto', padding: '2px 0 10px', maxWidth: '100%' }}>
+                  <button
+                    className="quick-link-btn"
+                    onClick={() => {
+                      window.history.pushState({}, '', '/');
+                      setCurrentPath('/');
+                      setTimeout(() => scrollTo('community-wall'), 90);
+                    }}
+                  >
+                    <img src="/assets/icons/community-wall.svg" alt="Community Wall" className="quick-link-icon" />
+                    <span>Community Wall</span>
+                  </button>
+                  <button className="quick-link-btn" onClick={() => { window.history.pushState({}, '', '/track-order'); setCurrentPath('/track-order'); window.scrollTo(0, 0); }}>
+                    <img src="/assets/icons/track-order.svg" alt="Track Your Order" className="quick-link-icon" />
+                    <span>Track Your Order</span>
+                  </button>
+                  <button className="quick-link-btn" onClick={() => { window.history.pushState({}, '', '/reviews'); setCurrentPath('/reviews'); window.scrollTo(0, 0); }}>
+                    <img src="/assets/icons/post-review.svg" alt="Post a Review" className="quick-link-icon" />
+                    <span>Post a Review</span>
+                  </button>
+                  <button
+                    className="quick-link-btn"
+                    onClick={() => {
+                      window.history.pushState({}, '', '/');
+                      setCurrentPath('/');
+                      setTimeout(() => scrollTo('blog'), 90);
+                    }}
+                  >
+                    <img src="/assets/icons/techblogs-news.svg" alt="Techblogs & News" className="quick-link-icon" />
+                    <span>Techblogs & News</span>
+                  </button>
+                  <button className="quick-link-btn" onClick={() => { window.history.pushState({}, '', '/social-welfare'); setCurrentPath('/social-welfare'); window.scrollTo(0, 0); }}>
+                    <img src="/assets/icons/social-welfare.svg" alt="Social Welfare" className="quick-link-icon" />
+                    <span>Social Welfare</span>
+                  </button>
+                  <button className="quick-link-btn" onClick={() => { window.history.pushState({}, '', '/creators-club'); setCurrentPath('/creators-club'); window.scrollTo(0, 0); }}>
+                    <img src="/assets/icons/creators-club.svg" alt="Creators Club" className="quick-link-icon" />
+                    <span>Creators Club</span>
+                  </button>
+                  <button className="quick-link-btn" style={{ position: 'relative' }} onClick={() => { window.history.pushState({}, '', '/loyalty-points'); setCurrentPath('/loyalty-points'); window.scrollTo(0, 0); }}>
+                    {DIWALI_THEME && <span className="festive-pill-badge" style={{ position: 'absolute', top: '-6px', right: '-4px', fontSize: '8.5px', padding: '1px 5px', zIndex: 2 }}>2X Pts</span>}
+                    <img src="/assets/icons/loyalty-points.svg" alt="Loyalty Points" className="quick-link-icon" style={DIWALI_THEME ? { filter: 'drop-shadow(0 0 6px rgba(245, 179, 1, 0.6))' } : {}} />
+                    <span>Loyalty Points</span>
+                  </button>
+                  <button className="quick-link-btn" style={{ position: 'relative' }} onClick={() => { window.history.pushState({}, '', '/bulk-order'); setCurrentPath('/bulk-order'); window.scrollTo(0, 0); }}>
+                    {DIWALI_THEME && <span className="festive-pill-badge" style={{ position: 'absolute', top: '-6px', right: '-4px', fontSize: '8.5px', padding: '1px 5px', zIndex: 2 }}>Gifting</span>}
+                    <img src="/assets/icons/bulk-order.svg" alt="Bulk Order" className="quick-link-icon" style={DIWALI_THEME ? { filter: 'drop-shadow(0 0 6px rgba(245, 179, 1, 0.6))' } : {}} />
+                    <span>Bulk Order</span>
+                  </button>
+                  <button className="quick-link-btn" style={{ position: 'relative' }} onClick={() => { window.history.pushState({}, '', '/events'); setCurrentPath('/events'); window.scrollTo(0, 0); }}>
+                    {DIWALI_THEME && <span className="festive-pill-badge" style={{ position: 'absolute', top: '-6px', right: '-4px', fontSize: '8.5px', padding: '1px 5px', zIndex: 2 }}>Festive</span>}
+                    <img src="/assets/icons/events.svg" alt="Events" className="quick-link-icon" style={DIWALI_THEME ? { filter: 'drop-shadow(0 0 6px rgba(245, 179, 1, 0.6))' } : {}} />
+                    <span>Events</span>
+                  </button>
+                </div>
+              </section>
+
+              {/* Link to Full Insider Lounge & Drops */}
+              <div
+                className="apple-glass-card explore-block-2"
+                onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }}
                 style={{
-                  flex: 1,
-                  border: 'none',
-                  outline: 'none',
-                  backgroundColor: 'transparent',
-                  color: 'var(--ink-strong)',
-                  fontSize: '14px',
-                  fontWeight: '500',
-                  fontFamily: 'inherit'
+                  marginTop: '14px',
+                  borderRadius: '18px',
+                  padding: '14px 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  cursor: 'pointer'
                 }}
-              />
-              {siteSearchQuery && (
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ width: '38px', height: '38px', borderRadius: '12px', background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>⚡</div>
+                  <div>
+                    <div style={{ fontSize: '14.5px', fontWeight: '800', color: 'var(--ink-strong)' }}>Insider Lounge & Exclusive Drops</div>
+                    <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)', fontWeight: '600', marginTop: '1px' }}>Claim secret perks & member drops</div>
+                  </div>
+                </div>
+                <span style={{ fontSize: '16px', color: '#2563eb', fontWeight: '800' }}>→</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : currentPath === '/profile' ? (
+        (() => {
+          if (!currentUser) {
+            return (
+              <div className="explore-page-enter" style={{ minHeight: '100vh', background: 'var(--bg-default)', padding: '60px 20px 120px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div className="apple-glass-card" style={{ maxWidth: '380px', width: '100%', borderRadius: '24px', padding: '28px 22px', textAlign: 'center' }}>
+                  <div style={{ fontSize: '36px', marginBottom: '10px' }}>👤</div>
+                  <h2 style={{ margin: '0 0 6px', fontSize: '20px', fontWeight: '900', color: 'var(--ink-strong)' }}>Sign in to view Profile</h2>
+                  <p style={{ margin: '0 0 18px', fontSize: '13.5px', color: 'var(--ink-muted)' }}>Access your orders, Caseily Assure Warranty, Loyalty Rewards, and setup.</p>
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMode('login'); setShowAuthModal(true); }}
+                    style={{ width: '100%', padding: '12px', borderRadius: '999px', background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', color: '#fff', fontWeight: '800', fontSize: '14.5px', border: 'none', cursor: 'pointer' }}
+                  >
+                    Log In / Sign Up
+                  </button>
+                </div>
+              </div>
+            );
+          }
+
+          const displayName = currentUser.name || 'Caseily Member';
+          const handleText = '@' + (currentUser.username || displayName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'member');
+          const userPostsCount = insidersPosts.filter(p => (p.author || '').toLowerCase() === displayName.toLowerCase()).length;
+          const userFollowers = currentUser.followers || '2.4K';
+          const userOrders = currentUser.ordersCount ?? '18';
+
+          const saveProfileChanges = (e) => {
+            e.preventDefault();
+            const nextName = profileEditDraft.name.trim() || displayName;
+            const nextUsername = profileEditDraft.username.trim().replace(/^@/, '') || handleText.slice(1);
+            const parsedDevices = profileEditDraft.devicesText
+              .split(',')
+              .map(d => d.trim())
+              .filter(Boolean);
+            setCurrentUser(prev => prev ? { ...prev, name: nextName, username: nextUsername } : prev);
+            if (parsedDevices.length > 0) {
+              setProfileDevices(parsedDevices);
+              try { localStorage.setItem('caseily_profile_devices', JSON.stringify(parsedDevices)); } catch {}
+            }
+            setActiveProfileSheet(null);
+          };
+
+          return (
+            <div className="explore-page-enter" style={{ minHeight: '100vh', background: 'var(--bg-default)', position: 'relative', zIndex: 1, paddingBottom: '115px' }}>
+              {/* Top Royal-Blue Brand Header */}
+              <header
+                style={{
+                  background: 'linear-gradient(90deg, #1d4ed8 0%, #1e40af 50%, #1d4ed8 100%)',
+                  padding: '10px 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  color: '#ffffff',
+                  boxShadow: '0 4px 16px rgba(30, 64, 175, 0.25)'
+                }}
+              >
                 <button
                   type="button"
-                  onClick={() => setSiteSearchQuery('')}
-                  aria-label="Clear search"
+                  onClick={() => { window.history.pushState({}, '', '/'); setCurrentPath('/'); window.scrollTo(0, 0); }}
+                  aria-label="Home"
                   style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: '4px',
-                    cursor: 'pointer',
-                    color: 'var(--ink-faint)',
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '10px',
+                    background: 'rgba(255, 255, 255, 0.16)',
+                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                    color: '#fff',
+                    fontWeight: '900',
+                    fontSize: '17px',
+                    fontFamily: '"Poppins", sans-serif',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: '14px'
+                    cursor: 'pointer'
                   }}
                 >
-                  ✕
+                  C
                 </button>
-              )}
-            </div>
-          </form>
-
-          {/* Search Suggestions & Quick Results Dropdown */}
-          {siteSearchFocused && (
-            <div style={{
-              position: 'absolute',
-              top: '52px',
-              left: '16px',
-              right: '16px',
-              backgroundColor: 'var(--bg-card)',
-              borderRadius: '18px',
-              boxShadow: '0 12px 36px rgba(0, 0, 0, 0.16)',
-              border: '1px solid var(--border)',
-              padding: '10px',
-              maxHeight: '320px',
-              overflowY: 'auto',
-              zIndex: 100,
-              animation: 'slideDown 0.2s ease'
-            }}>
-              <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--ink-faint)', textTransform: 'uppercase', letterSpacing: '0.6px', padding: '6px 8px 4px' }}>
-                {siteSearchQuery.trim() ? 'Matching Results' : 'Quick Suggestions'}
-              </div>
-
-              {(siteSearchQuery.trim()
-                ? siteSearchCatalogue.filter(item => 
-                    item.title.toLowerCase().includes(siteSearchQuery.toLowerCase()) ||
-                    item.desc.toLowerCase().includes(siteSearchQuery.toLowerCase()) ||
-                    item.keywords.some(k => k.includes(siteSearchQuery.toLowerCase()))
-                  )
-                : siteSearchCatalogue.slice(0, 5)
-              ).map(item => (
-                <div
-                  key={item.id}
-                  onClick={() => {
-                    if (item.path) {
-                      window.history.pushState({}, '', item.path)
-                      setCurrentPath(item.path)
-                      window.scrollTo(0, 0)
-                    } else if (item.action) {
-                      item.action()
-                    } else if (item.url) {
-                      window.open(item.url, '_blank')
-                    }
-                    setSiteSearchFocused(false)
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                    padding: '10px 12px',
-                    borderRadius: '12px',
-                    cursor: 'pointer',
-                    transition: 'background 0.15s ease'
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                  onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                >
-                  <span style={{ fontSize: '20px', flexShrink: 0 }}>{item.icon}</span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--ink-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {item.title}
-                    </div>
-                    <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {item.desc}
-                    </div>
-                  </div>
-                  <span style={{ fontSize: '14px', color: 'var(--ink-faint)' }}>→</span>
+                <div style={{ display: 'flex', alignItems: 'baseline', userSelect: 'none' }}>
+                  <span style={{ color: '#ffffff', fontWeight: 900, fontSize: '18px', fontFamily: '"Poppins", sans-serif', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                    CASEILY
+                  </span>
+                  <span style={{ color: 'rgba(255, 255, 255, 0.88)', fontWeight: 400, fontSize: '16px', fontFamily: '"Poppins", sans-serif', marginLeft: '1px' }}>
+                    insider
+                  </span>
                 </div>
-              ))}
+                <div style={{ width: '32px' }} />
+              </header>
 
-              {siteSearchQuery.trim() && (
+              <div style={{ maxWidth: '460px', margin: '0 auto', padding: '16px 16px 0', boxSizing: 'border-box' }}>
+                {/* ── HERO USER CARD (Matching reference) ── */}
                 <div
-                  onClick={() => {
-                    window.open('https://wa.me/c/919167788773', '_blank')
-                    setSiteSearchFocused(false)
-                  }}
+                  className="explore-block-1"
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '10px 12px',
-                    marginTop: '4px',
-                    borderRadius: '12px',
-                    backgroundColor: 'rgba(37, 211, 102, 0.1)',
-                    border: '1px solid rgba(37, 211, 102, 0.3)',
-                    cursor: 'pointer',
-                    color: '#16a34a',
-                    fontSize: '13px',
-                    fontWeight: '700'
+                    borderRadius: '22px',
+                    overflow: 'hidden',
+                    boxShadow: '0 14px 32px rgba(30, 64, 175, 0.24)',
+                    marginBottom: '18px',
+                    border: '1px solid rgba(255, 255, 255, 0.28)'
                   }}
                 >
-                  <span>🛍️</span>
-                  <span style={{ flex: 1 }}>Search "{siteSearchQuery}" in WhatsApp Catalog</span>
-                  <span>→</span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* ─── SPOTLIGHT SECTION (Moved from Insider Page to Main Page below Search Bar) ─── */}
-        <section id="highlights" className="highlights-section" style={{ padding: '14px 16px 6px', maxWidth: '460px', margin: '0 auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', padding: '0 2px' }}>
-            <h2 style={{ fontSize: '21px', fontWeight: '900', margin: 0, color: 'var(--ink-strong)', letterSpacing: '-0.5px' }}>
-              Spotlight
-            </h2>
-            <button
-              onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }}
-              style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
-            >
-              Insider Hub →
-            </button>
-          </div>
-          <div className="highlights-scroll" style={{ gap: '16px', padding: '4px 4px 10px', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', touchAction: 'pan-x' }}>
-            {(() => {
-              const dynamicHighlights = HIGHLIGHTS.map(h => {
-                if (h.id === 'reviews') {
-                  const approvedPhotos = approvedReviews.filter(r => r.photo).map(r => r.photo.startsWith('http') ? r.photo : `${API_URL}/uploads/${r.photo}`)
-                  return { ...h, stories: [...h.stories, ...approvedPhotos] }
-                }
-                return h
-              })
-              return dynamicHighlights.map((h, idx) => (
-                <div
-                  key={h.id}
-                  className="highlight-item"
-                  onClick={() => {
-                    if (h.id === 'happy_customers') {
-                      window.history.pushState({}, '', '/insiders');
-                      setCurrentPath('/insiders');
-                      window.scrollTo(0, 0);
-                    } else {
-                      setActiveStoryHighlight(h);
-                    }
-                  }}
-                  style={{ scrollSnapAlign: 'start', flexShrink: 0, gap: '6px' }}
-                >
+                  {/* Top Blue Profile Section */}
                   <div
-                    className="highlight-ring"
                     style={{
-                      width: '66px',
-                      height: '66px',
-                      padding: '2.5px',
-                      background: idx % 3 === 0
-                        ? 'linear-gradient(135deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888)'
-                        : idx % 3 === 1
-                          ? 'linear-gradient(135deg, #06b6d4, #2563eb)'
-                          : 'linear-gradient(135deg, #f59e0b, #ec4899, #8b5cf6)'
+                      background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 55%, #60a5fa 100%)',
+                      padding: '18px 16px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      color: '#ffffff'
                     }}
                   >
-                    <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: 'var(--bg-card)', padding: '2px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                      <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                        {h.emoji ? (
-                          <span style={{ fontSize: '28px' }}>{h.emoji}</span>
-                        ) : (
-                          <img src={h.cover} alt={h.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        )}
+                    {/* Illustrated User Avatar */}
+                    <div
+                      style={{
+                        width: '62px',
+                        height: '62px',
+                        borderRadius: '50%',
+                        border: '2.5px solid #ffffff',
+                        background: 'linear-gradient(180deg, #93c5fd 0%, #60a5fa 100%)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        overflow: 'hidden',
+                        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.22)'
+                      }}
+                    >
+                      <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+                        <circle cx="24" cy="18" r="9.5" fill="#fed7aa" />
+                        <path d="M14.5 16.5c0-6 4.2-10 9.5-10s9.5 4 9.5 10c-2-2.2-5-3-9.5-3s-7.5.8-9.5 3z" fill="#0f172a" />
+                        <path d="M9 44c1.5-8.5 7-13 15-13s13.5 4.5 15 13H9z" fill="#1e3a8a" />
+                      </svg>
+                    </div>
+
+                    {/* Name + Verified + Handle */}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <h2 style={{ margin: 0, fontSize: '17.5px', fontWeight: '800', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {displayName}
+                        </h2>
+                        <span
+                          title="Verified Insider"
+                          style={{
+                            width: '16px',
+                            height: '16px',
+                            borderRadius: '50%',
+                            background: '#ffffff',
+                            color: '#2563eb',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '10px',
+                            fontWeight: '900',
+                            flexShrink: 0
+                          }}
+                        >
+                          ✓
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: 'rgba(255, 255, 255, 0.9)', fontWeight: '500', marginTop: '2px' }}>
+                        {handleText}
                       </div>
                     </div>
+
+                    {/* Edit Profile Frosted Pill */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileEditDraft({
+                          name: displayName,
+                          username: handleText.slice(1),
+                          devicesText: profileDevices.join(', ')
+                        });
+                        setActiveProfileSheet('edit');
+                      }}
+                      style={{
+                        background: 'rgba(255, 255, 255, 0.24)',
+                        backdropFilter: 'blur(10px)',
+                        WebkitBackdropFilter: 'blur(10px)',
+                        border: '1px solid rgba(255, 255, 255, 0.42)',
+                        color: '#ffffff',
+                        borderRadius: '999px',
+                        padding: '6px 12px',
+                        fontSize: '11.5px',
+                        fontWeight: '700',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0
+                      }}
+                    >
+                      Edit Profile
+                    </button>
                   </div>
-                  <span className="highlight-label" style={{ fontSize: '11.5px', fontWeight: '700', maxWidth: '68px' }}>{h.label}</span>
+
+                  {/* Bottom Stats Row (Posts | Followers | Orders) */}
+                  <div
+                    style={{
+                      background: 'linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%)',
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr 1fr',
+                      padding: '12px 8px',
+                      color: '#ffffff',
+                      textAlign: 'center'
+                    }}
+                  >
+                    <div style={{ borderRight: '1px solid rgba(255,255,255,0.22)' }}>
+                      <div style={{ fontSize: '17px', fontWeight: '900', lineHeight: 1.2 }}>{userPostsCount}</div>
+                      <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.85)', fontWeight: '500', marginTop: '2px' }}>Posts</div>
+                    </div>
+                    <div style={{ borderRight: '1px solid rgba(255,255,255,0.22)' }}>
+                      <div style={{ fontSize: '17px', fontWeight: '900', lineHeight: 1.2 }}>{userFollowers}</div>
+                      <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.85)', fontWeight: '500', marginTop: '2px' }}>Followers</div>
+                    </div>
+                    <div
+                      onClick={() => { window.history.pushState({}, '', '/track-order'); setCurrentPath('/track-order'); window.scrollTo(0, 0); }}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <div style={{ fontSize: '17px', fontWeight: '900', lineHeight: 1.2 }}>{userOrders}</div>
+                      <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.85)', fontWeight: '500', marginTop: '2px' }}>Orders</div>
+                    </div>
+                  </div>
                 </div>
-              ))
-            })()}
-          </div>
-        </section>
 
-        {/* ─── UTILITIES SECTION (9 Service Blocks) ─── */}
-        <section id="utilities" style={{ maxWidth: '460px', margin: '4px auto 16px', padding: '0 16px', boxSizing: 'border-box', width: '100%' }}>
-          <h2 style={{ fontSize: '21px', fontWeight: '900', margin: '0 0 8px 2px', color: 'var(--ink-strong)', letterSpacing: '-0.5px' }}>
-            Utilities
-          </h2>
-          <div className="quick-links-bar" style={{ margin: '0 auto', padding: '4px 0 8px', maxWidth: '100%' }}>
-          <button className="quick-link-btn" onClick={() => scrollTo('community-wall')}>
-            <img src="/assets/icons/community-wall.svg" alt="Community Wall" className="quick-link-icon" />
-            <span>Community Wall</span>
-          </button>
-          <button className="quick-link-btn" onClick={() => { window.history.pushState({}, '', '/track-order'); setCurrentPath('/track-order'); window.scrollTo(0, 0); }}>
-            <img src="/assets/icons/track-order.svg" alt="Track Your Order" className="quick-link-icon" />
-            <span>Track Your Order</span>
-          </button>
-          <button className="quick-link-btn" onClick={() => { 
-            window.history.pushState({}, '', '/reviews'); setCurrentPath('/reviews'); window.scrollTo(0, 0); 
-          }}>
-            <img src="/assets/icons/post-review.svg" alt="Post a Review" className="quick-link-icon" />
-            <span>Post a Review</span>
-          </button>
-          <button className="quick-link-btn" onClick={() => scrollTo('blog')}>
-            <img src="/assets/icons/techblogs-news.svg" alt="Techblogs & News" className="quick-link-icon" />
-            <span>Techblogs & News</span>
-          </button>
-          <button className="quick-link-btn" onClick={() => { window.history.pushState({}, '', '/social-welfare'); setCurrentPath('/social-welfare'); window.scrollTo(0, 0); }}>
-            <img src="/assets/icons/social-welfare.svg" alt="Social Welfare" className="quick-link-icon" />
-            <span>Social Welfare</span>
-          </button>
-          <button className="quick-link-btn" onClick={() => { window.history.pushState({}, '', '/creators-club'); setCurrentPath('/creators-club'); window.scrollTo(0, 0); }}>
-            <img src="/assets/icons/creators-club.svg" alt="Creators Club" className="quick-link-icon" />
-            <span>Creators Club</span>
-          </button>
-          <button className="quick-link-btn" style={{ position: 'relative' }} onClick={() => { window.history.pushState({}, '', '/loyalty-points'); setCurrentPath('/loyalty-points'); window.scrollTo(0, 0); }}>
-            {DIWALI_THEME && <span className="festive-pill-badge" style={{ position: 'absolute', top: '-6px', right: '-4px', fontSize: '8.5px', padding: '1px 5px', zIndex: 2 }}>2X Pts</span>}
-            <img src="/assets/icons/loyalty-points.svg" alt="Loyalty Points" className="quick-link-icon" style={DIWALI_THEME ? { filter: 'drop-shadow(0 0 6px rgba(245, 179, 1, 0.6))' } : {}} />
-            <span>Loyalty Points</span>
-          </button>
-          <button className="quick-link-btn" style={{ position: 'relative' }} onClick={() => { window.history.pushState({}, '', '/bulk-order'); setCurrentPath('/bulk-order'); window.scrollTo(0, 0); }}>
-            {DIWALI_THEME && <span className="festive-pill-badge" style={{ position: 'absolute', top: '-6px', right: '-4px', fontSize: '8.5px', padding: '1px 5px', zIndex: 2 }}>Gifting</span>}
-            <img src="/assets/icons/bulk-order.svg" alt="Bulk Order" className="quick-link-icon" style={DIWALI_THEME ? { filter: 'drop-shadow(0 0 6px rgba(245, 179, 1, 0.6))' } : {}} />
-            <span>Bulk Order</span>
-          </button>
-          <button className="quick-link-btn" style={{ position: 'relative' }} onClick={() => { window.history.pushState({}, '', '/events'); setCurrentPath('/events'); window.scrollTo(0, 0); }}>
-            {DIWALI_THEME && <span className="festive-pill-badge" style={{ position: 'absolute', top: '-6px', right: '-4px', fontSize: '8.5px', padding: '1px 5px', zIndex: 2 }}>Festive</span>}
-            <img src="/assets/icons/events.svg" alt="Events" className="quick-link-icon" style={DIWALI_THEME ? { filter: 'drop-shadow(0 0 6px rgba(245, 179, 1, 0.6))' } : {}} />
-            <span>Events</span>
-          </button>
-        </div>
-        </section>
+                {/* ── MY SETUP & DEVICES ── */}
+                <div className="explore-block-2" style={{ marginBottom: '18px' }}>
+                  <h3 style={{ margin: '0 0 10px 2px', fontSize: '15px', fontWeight: '800', color: 'var(--ink-strong)' }}>
+                    My Setup &amp; Devices
+                  </h3>
+                  <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px', scrollbarWidth: 'none' }}>
+                    {profileDevices.map((dev, idx) => {
+                      const lower = dev.toLowerCase();
+                      const icon = lower.includes('watch') ? '⌚' : (lower.includes('pod') || lower.includes('bud') ? '🎧' : '📱');
+                      return (
+                        <div
+                          key={idx}
+                          onClick={() => {
+                            setProfileEditDraft({
+                              name: displayName,
+                              username: handleText.slice(1),
+                              devicesText: profileDevices.join(', ')
+                            });
+                            setActiveProfileSheet('edit');
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            background: theme === 'dark' ? 'rgba(59, 130, 246, 0.16)' : '#eff6ff',
+                            border: theme === 'dark' ? '1px solid rgba(96, 165, 250, 0.3)' : '1px solid #bfdbfe',
+                            color: theme === 'dark' ? '#bfdbfe' : '#1e3a8a',
+                            padding: '6px 12px',
+                            borderRadius: '999px',
+                            fontSize: '12px',
+                            fontWeight: '700',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <span>{icon}</span>
+                          <span>{dev}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
 
-        {/* ═══════════════════════════════════════════════════════════════
-           TRENDING REELS / SHORTS (Between 9 service blocks and Create Post)
-           ═══════════════════════════════════════════════════════════════ */}
-        <section id="trending-reels" style={{ padding: '4px 16px 20px', maxWidth: '460px', margin: '0 auto', boxSizing: 'border-box', width: '100%' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '14px' }}>
-            <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', fontSize: '11px', fontWeight: '800', letterSpacing: '0.5px', marginBottom: '4px' }}>
-                <span>🔥</span> CASEILY REELS
+                {/* ── ACTION PILL ROWS ── */}
+                <div className="explore-block-3" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {/* 1. My Orders & Tracking */}
+                  <button
+                    type="button"
+                    onClick={() => { window.history.pushState({}, '', '/track-order'); setCurrentPath('/track-order'); window.scrollTo(0, 0); }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '7px 16px 7px 8px',
+                      borderRadius: '999px',
+                      background: theme === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#ffffff',
+                      border: theme === 'dark' ? '1px solid rgba(96, 165, 250, 0.24)' : '1px solid #bfdbfe',
+                      boxShadow: '0 3px 10px rgba(15, 23, 42, 0.04)',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#1d4ed8', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                    </span>
+                    <span style={{ flex: 1, fontSize: '14.5px', fontWeight: '700', color: 'var(--ink-strong)' }}>My Orders &amp; Tracking</span>
+                    <span style={{ color: 'var(--ink-faint)', fontSize: '18px', fontWeight: '500' }}>›</span>
+                  </button>
+
+                  {/* 2. Caseily Assure Warranty */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveProfileSheet('warranty')}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '7px 16px 7px 8px',
+                      borderRadius: '999px',
+                      background: theme === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#ffffff',
+                      border: theme === 'dark' ? '1px solid rgba(96, 165, 250, 0.24)' : '1px solid #bfdbfe',
+                      boxShadow: '0 3px 10px rgba(15, 23, 42, 0.04)',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#1d4ed8', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
+                    </span>
+                    <span style={{ flex: 1, fontSize: '14.5px', fontWeight: '700', color: 'var(--ink-strong)' }}>Caseily Assure Warranty</span>
+                    <span style={{ color: 'var(--ink-faint)', fontSize: '18px', fontWeight: '500' }}>›</span>
+                  </button>
+
+                  {/* 3. Loyalty Rewards */}
+                  <button
+                    type="button"
+                    onClick={() => { window.history.pushState({}, '', '/loyalty-points'); setCurrentPath('/loyalty-points'); window.scrollTo(0, 0); }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '7px 16px 7px 8px',
+                      borderRadius: '999px',
+                      background: theme === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#ffffff',
+                      border: theme === 'dark' ? '1px solid rgba(96, 165, 250, 0.24)' : '1px solid #bfdbfe',
+                      boxShadow: '0 3px 10px rgba(15, 23, 42, 0.04)',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#1d4ed8', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>
+                    </span>
+                    <span style={{ flex: 1, fontSize: '14.5px', fontWeight: '700', color: 'var(--ink-strong)' }}>Loyalty Rewards</span>
+                    <span style={{ color: 'var(--ink-faint)', fontSize: '18px', fontWeight: '500' }}>›</span>
+                  </button>
+
+                  {/* 4. Split Row: Saved Items & Comp Items */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveProfileSheet('saved')}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        padding: '7px 12px 7px 8px',
+                        borderRadius: '999px',
+                        background: theme === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#ffffff',
+                        border: theme === 'dark' ? '1px solid rgba(96, 165, 250, 0.24)' : '1px solid #bfdbfe',
+                        boxShadow: '0 3px 10px rgba(15, 23, 42, 0.04)',
+                        cursor: 'pointer',
+                        textAlign: 'left'
+                      }}
+                    >
+                      <span style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#1d4ed8', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+                      </span>
+                      <span style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--ink-strong)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Saved Items</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveProfileSheet('compare')}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        padding: '7px 12px 7px 8px',
+                        borderRadius: '999px',
+                        background: theme === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#ffffff',
+                        border: theme === 'dark' ? '1px solid rgba(96, 165, 250, 0.24)' : '1px solid #bfdbfe',
+                        boxShadow: '0 3px 10px rgba(15, 23, 42, 0.04)',
+                        cursor: 'pointer',
+                        textAlign: 'left'
+                      }}
+                    >
+                      <span style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#1d4ed8', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"></rect><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"></rect><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"></rect><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"></rect></svg>
+                      </span>
+                      <span style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--ink-strong)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Comp Items</span>
+                    </button>
+                  </div>
+
+                  {/* 5. Account Settings */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveProfileSheet('settings')}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '7px 16px 7px 8px',
+                      borderRadius: '999px',
+                      background: theme === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#ffffff',
+                      border: theme === 'dark' ? '1px solid rgba(96, 165, 250, 0.24)' : '1px solid #bfdbfe',
+                      boxShadow: '0 3px 10px rgba(15, 23, 42, 0.04)',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#1d4ed8', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    </span>
+                    <span style={{ flex: 1, fontSize: '14.5px', fontWeight: '700', color: 'var(--ink-strong)' }}>Account Settings</span>
+                    <span style={{ color: 'var(--ink-faint)', fontSize: '18px', fontWeight: '500' }}>›</span>
+                  </button>
+
+                  {/* 6. Log Out */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCurrentUser(null);
+                      setActiveProfileSheet(null);
+                      window.history.pushState({}, '', '/');
+                      setCurrentPath('/');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '7px 16px 7px 8px',
+                      borderRadius: '999px',
+                      background: theme === 'dark' ? 'rgba(30, 41, 59, 0.6)' : '#ffffff',
+                      border: theme === 'dark' ? '1px solid rgba(96, 165, 250, 0.24)' : '1px solid #bfdbfe',
+                      boxShadow: '0 3px 10px rgba(15, 23, 42, 0.04)',
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#1d4ed8', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    </span>
+                    <span style={{ flex: 1, fontSize: '14.5px', fontWeight: '700', color: theme === 'dark' ? '#fca5a5' : '#7f1d1d' }}>Log Out</span>
+                  </button>
+                </div>
               </div>
-              <h2 style={{ fontSize: '20px', fontWeight: '900', color: 'var(--ink-strong)', margin: 0, letterSpacing: '-0.4px' }}>
-                Shorts & Drops
-              </h2>
-              <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: 'var(--ink-light)' }}>
-                Real durability tests, color showcases, and community videos.
-              </p>
+
+              {/* Interactive Profile Sub-Sheet Modal */}
+              {activeProfileSheet && (
+                <div
+                  onClick={() => setActiveProfileSheet(null)}
+                  style={{
+                    position: 'fixed',
+                    inset: 0,
+                    background: 'rgba(0, 0, 0, 0.55)',
+                    backdropFilter: 'blur(6px)',
+                    zIndex: 100000,
+                    display: 'flex',
+                    alignItems: 'flex-end',
+                    justifyContent: 'center',
+                    padding: '16px 16px 96px'
+                  }}
+                >
+                  <div
+                    onClick={e => e.stopPropagation()}
+                    className="apple-glass-card"
+                    style={{
+                      width: '100%',
+                      maxWidth: '420px',
+                      borderRadius: '24px',
+                      padding: '20px',
+                      background: 'var(--bg-card)',
+                      boxShadow: '0 20px 50px rgba(0, 0, 0, 0.35)'
+                    }}
+                  >
+                    {activeProfileSheet === 'edit' && (
+                      <form onSubmit={saveProfileChanges} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)' }}>Edit Profile &amp; Devices</h3>
+                          <button type="button" onClick={() => setActiveProfileSheet(null)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: 'var(--ink-muted)' }}>✕</button>
+                        </div>
+                        <input
+                          type="text"
+                          value={profileEditDraft.name}
+                          onChange={e => setProfileEditDraft(d => ({ ...d, name: e.target.value }))}
+                          placeholder="Display name"
+                          style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '14px' }}
+                        />
+                        <input
+                          type="text"
+                          value={profileEditDraft.username}
+                          onChange={e => setProfileEditDraft(d => ({ ...d, username: e.target.value }))}
+                          placeholder="Username handle"
+                          style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '14px' }}
+                        />
+                        <input
+                          type="text"
+                          value={profileEditDraft.devicesText}
+                          onChange={e => setProfileEditDraft(d => ({ ...d, devicesText: e.target.value }))}
+                          placeholder="Devices (comma separated)"
+                          style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '14px' }}
+                        />
+                        <button type="submit" style={{ padding: '11px', borderRadius: '999px', background: '#1d4ed8', color: '#fff', fontWeight: '800', fontSize: '14px', border: 'none', cursor: 'pointer' }}>Save Changes</button>
+                      </form>
+                    )}
+
+                    {activeProfileSheet === 'warranty' && (
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                          <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)' }}>🛡️ Caseily Assure Warranty</h3>
+                          <button type="button" onClick={() => setActiveProfileSheet(null)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: 'var(--ink-muted)' }}>✕</button>
+                        </div>
+                        <p style={{ margin: '0 0 12px', fontSize: '13.5px', color: 'var(--ink-muted)', lineHeight: 1.5 }}>
+                          Your Caseily silicon &amp; MagSafe cases are backed by hassle-free replacement coverage for yellowing, peeling, or manufacturing defects.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => { setActiveProfileSheet(null); window.open('https://wa.me/919167788773?text=Hi%20Caseily%20Support%2C%20I%20would%20like%20to%20check%20my%20Caseily%20Assure%20Warranty.', '_blank'); }}
+                          style={{ width: '100%', padding: '11px', borderRadius: '999px', background: '#1d4ed8', color: '#fff', fontWeight: '800', fontSize: '14px', border: 'none', cursor: 'pointer' }}
+                        >
+                          Claim / Verify via Support →
+                        </button>
+                      </div>
+                    )}
+
+                    {(activeProfileSheet === 'saved' || activeProfileSheet === 'compare') && (
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                          <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)' }}>
+                            {activeProfileSheet === 'saved' ? '🔖 Saved Items' : '⊞ Comp Items'}
+                          </h3>
+                          <button type="button" onClick={() => setActiveProfileSheet(null)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: 'var(--ink-muted)' }}>✕</button>
+                        </div>
+                        <p style={{ margin: '0 0 14px', fontSize: '13.5px', color: 'var(--ink-muted)', lineHeight: 1.5 }}>
+                          {activeProfileSheet === 'saved'
+                            ? 'Browse and bookmark your favorite iPhone cases, MagSafe accessories, and tech drops in the catalog.'
+                            : 'Compare drop protection, MagSafe strength, and silicone finishes side by side.'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => { setActiveProfileSheet(null); window.history.pushState({}, '', '/shop'); setCurrentPath('/shop'); window.scrollTo(0, 0); }}
+                          style={{ width: '100%', padding: '11px', borderRadius: '999px', background: '#1d4ed8', color: '#fff', fontWeight: '800', fontSize: '14px', border: 'none', cursor: 'pointer' }}
+                        >
+                          Explore Caseily Shop →
+                        </button>
+                      </div>
+                    )}
+
+                    {activeProfileSheet === 'settings' && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                          <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)' }}>⚙️ Account Settings</h3>
+                          <button type="button" onClick={() => setActiveProfileSheet(null)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: 'var(--ink-muted)' }}>✕</button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')}
+                          style={{ padding: '11px 14px', borderRadius: '14px', background: 'var(--bg-secondary)', border: '1px solid var(--border)', color: 'var(--ink-strong)', fontWeight: '700', fontSize: '14px', textAlign: 'left', cursor: 'pointer' }}
+                        >
+                          {theme === 'light' ? '🌙 Switch to Dark Mode' : '☀️ Switch to Light Mode'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setActiveProfileSheet(null); translateToHindi(); }}
+                          style={{ padding: '11px 14px', borderRadius: '14px', background: 'var(--bg-secondary)', border: '1px solid var(--border)', color: 'var(--ink-strong)', fontWeight: '700', fontSize: '14px', textAlign: 'left', cursor: 'pointer' }}
+                        >
+                          🌐 Change Language (Hindi / English)
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-            <button 
-              onClick={() => { window.history.pushState({}, '', '/reels'); setCurrentPath('/reels'); window.scrollTo(0, 0); }}
-              style={{ background: 'none', border: 'none', color: '#1e3fd1', fontWeight: '700', fontSize: '13.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: '4px 0', whiteSpace: 'nowrap' }}
+          );
+        })()
+      ) : (
+      <>
+      <div id="track" style={{ backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
+        {/* ─── UNIFIED APPLE-GLASS DARK TOP HEADER + SEARCH + SPOTLIGHT ─── */}
+        <header
+          style={{
+            background: 'radial-gradient(circle at 18% 15%, rgba(59, 130, 246, 0.36), transparent 55%), radial-gradient(circle at 85% 25%, rgba(99, 102, 241, 0.28), transparent 50%), linear-gradient(165deg, #0b1120 0%, #172554 55%, #1e3a8a 100%)',
+            padding: '10px 0 26px',
+            position: 'relative',
+            zIndex: (showNotifDropdown || siteSearchFocused || shortcutMenuOpen) ? 80 : 10,
+            color: '#ffffff'
+          }}
+        >
+          <div style={{ maxWidth: '460px', margin: '0 auto', padding: '0 16px', boxSizing: 'border-box' }}>
+            {/* Row 1: Left-Aligned Brand Logo matching reference layout */}
+            <div
+              onClick={() => { window.history.pushState({}, '', '/'); setCurrentPath('/'); window.scrollTo(0, 0); }}
+              style={{
+                display: 'flex',
+                alignItems: 'baseline',
+                justifyContent: 'flex-start',
+                cursor: 'pointer',
+                marginBottom: '8px',
+                paddingLeft: '2px',
+                userSelect: 'none'
+              }}
             >
-              Watch all <span>&rarr;</span>
-            </button>
-          </div>
+              <span style={{ color: '#ffffff', fontWeight: 900, fontSize: '18px', fontFamily: '"Poppins", sans-serif', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                CASEILY
+              </span>
+              <span style={{ color: 'rgba(255, 255, 255, 0.88)', fontWeight: 400, fontSize: '16px', fontFamily: '"Poppins", sans-serif', marginLeft: '1px' }}>
+                insider
+              </span>
+            </div>
 
-          {/* Reels Horizontal Scroll Container */}
-          <div style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: 'minmax(138px, 152px)', gap: '12px', overflowX: 'auto', paddingBottom: '8px', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
-            {computedAllReels.slice(0, 8).map((reel, idx) => (
-              <div
-                key={reel.id || idx}
-                onClick={() => {
-                  window.history.pushState({}, '', '/reels');
-                  setCurrentPath('/reels');
-                  window.scrollTo(0, 0);
-                }}
-                style={{
-                  position: 'relative',
-                  aspectRatio: '9/16',
-                  borderRadius: '16px',
-                  overflow: 'hidden',
-                  background: '#0b1120',
-                  cursor: 'pointer',
-                  scrollSnapAlign: 'start',
-                  boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
-                  transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.transform = 'translateY(-3px)'
-                  const v = e.currentTarget.querySelector('video')
-                  if (v) v.play().catch(() => {})
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.transform = 'translateY(0)'
-                  const v = e.currentTarget.querySelector('video')
-                  if (v) { v.pause(); v.currentTime = 0; }
-                }}
-              >
-                <video
-                  src={reel.videoSrc}
-                  poster={reel.thumbnailUrl}
-                  muted
-                  loop
-                  playsInline
-                  preload="metadata"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-                {/* Play Badge */}
-                <div style={{ position: 'absolute', top: '8px', right: '8px', width: '28px', height: '28px', borderRadius: '50%', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                </div>
-                {/* Overlay Gradient & Caption */}
-                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.2) 50%, transparent 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px', pointerEvents: 'none' }}>
-                  <div style={{ color: '#fff', fontSize: '12px', fontWeight: '700', lineHeight: 1.3, textShadow: '0 1px 3px rgba(0,0,0,0.7)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                    {reel.text}
+            {/* Row 2: Bell + Apple Frosted Glass Search Pill + Theme Toggle + Circular Profile Icon */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', position: 'relative' }}>
+              {/* Notification Bell (Left) */}
+              <div ref={notifRef} style={{ position: 'relative', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={() => { setShowNotifDropdown(!showNotifDropdown); setHasUnread(false) }}
+                  aria-label="Notifications"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    position: 'relative',
+                    padding: '5px',
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ animation: hasUnread ? 'swing 2s ease-in-out infinite' : 'none' }}>
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                  </svg>
+                  {hasUnread && (
+                    <div style={{ position: 'absolute', top: '3px', right: '3px', width: '8px', height: '8px', backgroundColor: '#ef4444', borderRadius: '50%', border: '1.5px solid #0f172a' }} />
+                  )}
+                </button>
+
+                {showNotifDropdown && (
+                  <div style={{ position: 'absolute', top: '42px', left: '0', width: '280px', backgroundColor: 'var(--bg-card)', borderRadius: '16px', boxShadow: '0 14px 36px rgba(0,0,0,0.3)', padding: '16px', zIndex: 999999, border: '1px solid var(--border)', animation: 'slideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1)', isolation: 'isolate' }}>
+                    <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', fontWeight: '800', color: 'var(--ink-strong)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Notifications</h4>
+                    {notifications.length > 0 ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '300px', overflowY: 'auto' }}>
+                        {notifications.map(n => (
+                          <div key={n.id} style={{ padding: '10px', backgroundColor: 'var(--bg-secondary)', borderRadius: '10px', fontSize: '13.5px', color: 'var(--ink-strong)', fontWeight: '500' }}>
+                            {n.text}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p style={{ margin: 0, fontSize: '13px', color: 'var(--ink-muted)', textAlign: 'center', padding: '10px 0' }}>No new notifications</p>
+                    )}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px', color: 'rgba(255,255,255,0.85)', fontSize: '11px', fontWeight: '600' }}>
-                    <span>❤️</span> {reel.likes || 180 + idx * 25}
-                  </div>
-                </div>
+                )}
               </div>
-            ))}
+
+              {/* Apple Glass Search Bar (Center) */}
+              <div ref={siteSearchRef} style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+                <form onSubmit={handleSiteSearchSubmit} style={{ width: '100%' }}>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    backgroundColor: siteSearchFocused ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.14)',
+                    backdropFilter: 'blur(18px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(18px) saturate(180%)',
+                    borderRadius: '999px',
+                    padding: '0 12px',
+                    height: '36px',
+                    border: siteSearchFocused ? '1px solid rgba(255, 255, 255, 0.55)' : '1px solid rgba(255, 255, 255, 0.22)',
+                    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 12px rgba(0, 0, 0, 0.12)',
+                    transition: 'all 0.2s ease',
+                    gap: '8px'
+                  }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255, 255, 255, 0.85)" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input
+                      type="text"
+                      className="hero-search-input"
+                      value={siteSearchQuery}
+                      onChange={e => setSiteSearchQuery(e.target.value)}
+                      onFocus={() => setSiteSearchFocused(true)}
+                      placeholder="Search"
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        border: 'none',
+                        outline: 'none',
+                        backgroundColor: 'transparent',
+                        color: '#ffffff',
+                        fontSize: '13.5px',
+                        fontWeight: '500',
+                        fontFamily: 'inherit'
+                      }}
+                    />
+                    {siteSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSiteSearchQuery('')}
+                        aria-label="Clear search"
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: '2px 4px',
+                          cursor: 'pointer',
+                          color: 'rgba(255, 255, 255, 0.8)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '12px'
+                        }}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </form>
+
+                {/* Search Suggestions Dropdown */}
+                {siteSearchFocused && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '48px',
+                    left: '-36px',
+                    right: '-72px',
+                    backgroundColor: 'var(--bg-card)',
+                    borderRadius: '18px',
+                    boxShadow: '0 16px 40px rgba(0, 0, 0, 0.28)',
+                    border: '1px solid var(--border)',
+                    padding: '10px',
+                    maxHeight: '320px',
+                    overflowY: 'auto',
+                    zIndex: 99999,
+                    animation: 'slideDown 0.2s ease'
+                  }}>
+                    <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--ink-faint)', textTransform: 'uppercase', letterSpacing: '0.6px', padding: '6px 8px 4px' }}>
+                      {siteSearchQuery.trim() ? 'Matching Results' : 'Quick Suggestions'}
+                    </div>
+
+                    {(siteSearchQuery.trim()
+                      ? siteSearchCatalogue.filter(item =>
+                          item.title.toLowerCase().includes(siteSearchQuery.toLowerCase()) ||
+                          item.desc.toLowerCase().includes(siteSearchQuery.toLowerCase()) ||
+                          item.keywords.some(k => k.includes(siteSearchQuery.toLowerCase()))
+                        )
+                      : siteSearchCatalogue.slice(0, 5)
+                    ).map(item => (
+                      <div
+                        key={item.id}
+                        onClick={() => {
+                          if (item.path) {
+                            window.history.pushState({}, '', item.path)
+                            setCurrentPath(item.path)
+                            window.scrollTo(0, 0)
+                          } else if (item.action) {
+                            item.action()
+                          } else if (item.url) {
+                            window.open(item.url, '_blank')
+                          }
+                          setSiteSearchFocused(false)
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px',
+                          padding: '10px 12px',
+                          borderRadius: '12px',
+                          cursor: 'pointer',
+                          transition: 'background 0.15s ease'
+                        }}
+                        onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
+                        onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                      >
+                        <span style={{ fontSize: '20px', flexShrink: 0 }}>{item.icon}</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--ink-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {item.title}
+                          </div>
+                          <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {item.desc}
+                          </div>
+                        </div>
+                        <span style={{ fontSize: '14px', color: 'var(--ink-faint)' }}>→</span>
+                      </div>
+                    ))}
+
+                    {siteSearchQuery.trim() && (
+                      <div
+                        onClick={() => {
+                          window.open('https://wa.me/c/919167788773', '_blank')
+                          setSiteSearchFocused(false)
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '10px 12px',
+                          marginTop: '4px',
+                          borderRadius: '12px',
+                          backgroundColor: 'rgba(37, 211, 102, 0.1)',
+                          border: '1px solid rgba(37, 211, 102, 0.3)',
+                          cursor: 'pointer',
+                          color: '#16a34a',
+                          fontSize: '13px',
+                          fontWeight: '700'
+                        }}
+                      >
+                        <span>🛍️</span>
+                        <span style={{ flex: 1 }}>Search "{siteSearchQuery}" in WhatsApp Catalog</span>
+                        <span>→</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Theme Toggle + Circular Profile Icon (Right) */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, position: 'relative' }} ref={shortcutRef}>
+                <button
+                  type="button"
+                  onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')}
+                  aria-label="Toggle theme"
+                  title="Toggle Theme"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: '4px',
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  {theme === 'light' ? (
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                  ) : (
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FDE047" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="5"></circle>
+                      <line x1="12" y1="1" x2="12" y2="3"></line>
+                      <line x1="12" y1="21" x2="12" y2="23"></line>
+                      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                      <line x1="1" y1="12" x2="3" y2="12"></line>
+                      <line x1="21" y1="12" x2="23" y2="12"></line>
+                      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShortcutMenuOpen(o => !o)}
+                  aria-label="Profile and menu"
+                  title="Profile & Options"
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '50%',
+                    border: '2px solid rgba(255, 255, 255, 0.92)',
+                    background: shortcutMenuOpen ? 'rgba(255, 255, 255, 0.25)' : 'rgba(255, 255, 255, 0.12)',
+                    cursor: 'pointer',
+                    padding: 0,
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'background 0.15s ease'
+                  }}
+                >
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                  </svg>
+                </button>
+
+                {/* Unified Profile Dropdown Menu */}
+                {shortcutMenuOpen && (
+                  <div style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: '44px',
+                    backgroundColor: 'var(--bg-card)',
+                    borderRadius: '16px',
+                    boxShadow: '0 12px 32px rgba(0,0,0,0.28)',
+                    padding: '8px',
+                    width: '195px',
+                    zIndex: 99999,
+                    border: '1px solid var(--border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    animation: 'slideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+                  }}>
+                    {currentUser ? (
+                      <div style={{ padding: '8px 12px 10px', borderBottom: '1px solid var(--border)', marginBottom: '4px' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--ink-faint)', textTransform: 'uppercase', fontWeight: '800', letterSpacing: '0.4px' }}>Signed in as</div>
+                        <div style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--ink-strong)', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {currentUser.name || currentUser.phone || 'Caseily Member'}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => { setShortcutMenuOpen(false); setCurrentUser(null); }}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: '6px 0 0 0',
+                            fontSize: '12px',
+                            color: '#ef4444',
+                            cursor: 'pointer',
+                            fontWeight: '700',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px'
+                          }}
+                        >
+                          Log out
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => { setShortcutMenuOpen(false); setAuthMode('login'); setShowAuthModal(true); }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: '10px 12px',
+                          textAlign: 'left',
+                          fontSize: '14px',
+                          fontWeight: '700',
+                          cursor: 'pointer',
+                          borderRadius: '8px',
+                          color: '#1e5fd1',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px'
+                        }}
+                        onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
+                        onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                      >
+                        <span>👤</span> Log In / Sign Up
+                      </button>
+                    )}
+
+                    <div style={{ height: '1px', backgroundColor: 'var(--border)', margin: '4px 0' }} />
+
+                    <button
+                      type="button"
+                      onClick={() => { setShortcutMenuOpen(false); translateToHindi(); }}
+                      style={{ background: 'none', border: 'none', padding: '10px 12px', textAlign: 'left', fontSize: '14px', fontWeight: '600', cursor: 'pointer', borderRadius: '8px', color: 'var(--ink-strong)', display: 'flex', alignItems: 'center', gap: '8px' }}
+                      onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
+                      onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                    >
+                      <span>🌐</span> Change lang
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShortcutMenuOpen(false); scrollTo('what-we-provide'); }}
+                      style={{ background: 'none', border: 'none', padding: '10px 12px', textAlign: 'left', fontSize: '14px', fontWeight: '600', cursor: 'pointer', borderRadius: '8px', color: 'var(--ink-strong)', display: 'flex', alignItems: 'center', gap: '8px' }}
+                      onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
+                      onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                    >
+                      <span>ℹ️</span> About us
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShortcutMenuOpen(false); scrollTo('faq'); }}
+                      style={{ background: 'none', border: 'none', padding: '10px 12px', textAlign: 'left', fontSize: '14px', fontWeight: '600', cursor: 'pointer', borderRadius: '8px', color: 'var(--ink-strong)', display: 'flex', alignItems: 'center', gap: '8px' }}
+                      onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
+                      onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                    >
+                      <span>❓</span> FAQ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShortcutMenuOpen(false); window.open('https://twitter.com/caseily', '_blank'); }}
+                      style={{ background: 'none', border: 'none', padding: '10px 12px', textAlign: 'left', fontSize: '14px', fontWeight: '600', cursor: 'pointer', borderRadius: '8px', color: 'var(--ink-strong)', display: 'flex', alignItems: 'center', gap: '8px' }}
+                      onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
+                      onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                    >
+                      <span>🐦</span> Follow us
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Row 3: Spotlight Story Circles Inside Top Hero Header */}
+            <section id="highlights" style={{ padding: '2px 0 0', margin: 0 }}>
+              <div className="highlights-scroll" style={{ gap: '12px', padding: '2px 2px 4px', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', touchAction: 'pan-x' }}>
+                {(() => {
+                  const dynamicHighlights = HIGHLIGHTS.map(h => {
+                    if (h.id === 'reviews') {
+                      const approvedPhotos = approvedReviews.filter(r => r.photo).map(r => r.photo.startsWith('http') ? r.photo : `${API_URL}/uploads/${r.photo}`)
+                      return { ...h, stories: [...h.stories, ...approvedPhotos] }
+                    }
+                    return h
+                  })
+                  return dynamicHighlights.map((h, idx) => (
+                    <div
+                      key={h.id}
+                      className="highlight-item"
+                      onClick={() => {
+                        if (h.id === 'happy_customers') {
+                          window.history.pushState({}, '', '/insiders');
+                          setCurrentPath('/insiders');
+                          window.scrollTo(0, 0);
+                        } else {
+                          setActiveStoryHighlight(h);
+                        }
+                      }}
+                      style={{ scrollSnapAlign: 'start', flexShrink: 0, gap: '5px' }}
+                    >
+                      <div
+                        className="highlight-ring"
+                        style={{
+                          width: '54px',
+                          height: '54px',
+                          padding: '2px',
+                          background: idx % 3 === 0
+                            ? 'linear-gradient(135deg, #34d399, #10b981)'
+                            : idx % 3 === 1
+                              ? 'linear-gradient(135deg, #38bdf8, #3b82f6)'
+                              : 'linear-gradient(135deg, #fbbf24, #f472b6)'
+                        }}
+                      >
+                        <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: '#0f172a', padding: '1.5px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                          <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                            {h.emoji ? (
+                              <span style={{ fontSize: '22px' }}>{h.emoji}</span>
+                            ) : (
+                              <img src={h.cover} alt={h.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="highlight-label" style={{ fontSize: '10.5px', fontWeight: '700', maxWidth: '60px', color: 'rgba(255, 255, 255, 0.94)', textShadow: '0 1px 3px rgba(0,0,0,0.4)' }}>
+                        {h.label}
+                      </span>
+                    </div>
+                  ))
+                })()}
+              </div>
+            </section>
           </div>
-        </section>
+        </header>
 
-        {/* ─── CREATE POST FEATURE (Below Reels & 9 service tiles) ─── */}
-        <section id="create-post" style={{ width: '100%', maxWidth: '460px', margin: '4px auto 18px', padding: '0 16px', boxSizing: 'border-box' }}>
-          <h2 style={{ margin: '0 0 10px 2px', fontSize: '21px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.5px' }}>
-            Create Post
-          </h2>
-
-          <div style={{
-            backgroundColor: 'var(--bg-card)',
-            borderRadius: '20px',
-            padding: createPostExpanded ? '16px' : '10px 14px',
-            boxShadow: '0 4px 18px rgba(0, 0, 0, 0.06)',
-            border: '1px solid var(--border)',
-            transition: 'all 0.2s ease'
-          }}>
+        {/* ─── CURVED APPLE-GLASS CONTENT SHEET RISING OVER TOP HEADER ─── */}
+        <div
+          className="apple-glass-sheet"
+          style={{
+            borderTopLeftRadius: '26px',
+            borderTopRightRadius: '26px',
+            marginTop: '-18px',
+            paddingTop: '14px',
+            position: 'relative',
+            zIndex: 20
+          }}
+        >
+        {/* ─── CREATE POST COMPOSER (Top of Curved Sheet matching reference layout) ─── */}
+        <section id="create-post" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 14px', padding: '0 16px', boxSizing: 'border-box' }}>
+          <div
+            style={{
+              padding: createPostExpanded ? '14px' : '0',
+              borderRadius: createPostExpanded ? '18px' : '0',
+              background: createPostExpanded ? 'var(--bg-card)' : 'transparent',
+              border: createPostExpanded ? '1px solid var(--border)' : 'none',
+              boxShadow: createPostExpanded ? '0 8px 24px rgba(15, 23, 42, 0.08)' : 'none',
+              transition: 'all 0.2s ease'
+            }}
+          >
             {!createPostExpanded ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div style={{
                   width: '38px',
                   height: '38px',
@@ -5569,52 +6588,87 @@ function App() {
                   justifyContent: 'center',
                   fontWeight: '800',
                   fontSize: '15px',
-                  flexShrink: 0
+                  flexShrink: 0,
+                  boxShadow: '0 2px 8px rgba(30, 95, 209, 0.25)'
                 }}>
                   {(currentUser?.name || 'C').charAt(0).toUpperCase()}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setCreatePostExpanded(true)}
+                <div
+                  className="apple-glass-card"
                   style={{
                     flex: 1,
-                    textAlign: 'left',
-                    background: 'var(--bg-secondary)',
-                    border: '1px solid var(--border)',
-                    borderRadius: '999px',
-                    padding: '10px 16px',
-                    color: 'var(--ink-muted)',
-                    fontSize: '14px',
-                    fontWeight: '500',
-                    cursor: 'pointer',
-                    fontFamily: 'inherit'
-                  }}
-                >
-                  What's on your mind?
-                </button>
-                <label
-                  title="Attach photos"
-                  style={{
-                    width: '38px',
-                    height: '38px',
-                    borderRadius: '50%',
-                    background: 'var(--bg-secondary)',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    color: '#1e5fd1',
-                    flexShrink: 0,
-                    border: '1px solid var(--border)'
+                    gap: '8px',
+                    borderRadius: '999px',
+                    padding: '4px 12px 4px 16px',
+                    minHeight: '40px',
+                    boxSizing: 'border-box'
                   }}
                 >
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                    <polyline points="21 15 16 10 5 21"></polyline>
-                  </svg>
-                  <input type="file" accept="image/*" multiple onChange={handleWallPhotoSelect} style={{ display: 'none' }} />
-                </label>
+                  <button
+                    type="button"
+                    onClick={() => setCreatePostExpanded(true)}
+                    style={{
+                      flex: 1,
+                      textAlign: 'left',
+                      background: 'transparent',
+                      border: 'none',
+                      padding: '6px 0',
+                      color: 'var(--ink-muted)',
+                      fontSize: '14px',
+                      fontWeight: '500',
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    What's on your mind?
+                  </button>
+                  <label
+                    title="Attach photos"
+                    style={{
+                      width: '30px',
+                      height: '30px',
+                      borderRadius: '50%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      color: 'var(--ink-strong)',
+                      flexShrink: 0
+                    }}
+                  >
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+                      <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                      <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                    <input type="file" accept="image/*" multiple onChange={handleWallPhotoSelect} style={{ display: 'none' }} />
+                  </label>
+                  <label
+                    title="Take photo"
+                    style={{
+                      width: '30px',
+                      height: '30px',
+                      borderRadius: '50%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      color: 'var(--ink-strong)',
+                      flexShrink: 0
+                    }}
+                  >
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                      <circle cx="12" cy="13" r="4"></circle>
+                    </svg>
+                    <input type="file" accept="image/*" capture="environment" onChange={handleWallPhotoSelect} style={{ display: 'none' }} />
+                  </label>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleCreateCommunityPost} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -5781,35 +6835,35 @@ function App() {
         </section>
 
         {/* ─── COMMUNITY WALL FEED (Shows 2 posts & up to 2 comments preview) ─── */}
-        <section id="community-wall" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 24px', padding: '0 16px', boxSizing: 'border-box' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', padding: '0 2px' }}>
-            <h2 style={{ margin: 0, fontSize: '21px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.5px' }}>
+        <section id="community-wall" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 16px', padding: '0 16px', boxSizing: 'border-box' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', padding: '0 2px' }}>
+            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.4px' }}>
               Community Wall
             </h2>
             <button
               type="button"
               onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }}
-              style={{ background: 'none', border: 'none', color: '#1e5fd1', fontSize: '12.5px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
+              style={{ background: 'none', border: 'none', color: '#1e5fd1', fontSize: '12px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
             >
               View Insider Feed →
             </button>
           </div>
 
           {insidersPosts.length === 0 ? (
-            <div style={{
-              backgroundColor: 'var(--bg-card)',
-              borderRadius: '18px',
-              padding: '28px 20px',
-              textAlign: 'center',
-              color: 'var(--ink-muted)',
-              fontSize: '14px',
-              border: '1px solid var(--border)',
-              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.04)'
-            }}>
+            <div
+              className="apple-glass-card"
+              style={{
+                borderRadius: '18px',
+                padding: '22px 16px',
+                textAlign: 'center',
+                color: 'var(--ink-muted)',
+                fontSize: '13.5px'
+              }}
+            >
               No community posts yet — share what's on your mind above! ✨
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {(showAllWallPosts ? insidersPosts : insidersPosts.slice(0, 2)).map(post => {
                 const displayAuthor = post.author === 'Admin' ? 'CASEILYplus+' : (post.author || 'Caseily Member')
                 const isLiked = likedWallPosts.has(post.id)
@@ -5819,12 +6873,10 @@ function App() {
                 return (
                   <article
                     key={post.id}
+                    className="apple-glass-card"
                     style={{
-                      backgroundColor: 'var(--bg-card)',
-                      borderRadius: '20px',
-                      padding: '16px',
-                      boxShadow: '0 4px 18px rgba(0, 0, 0, 0.05)',
-                      border: '1px solid var(--border)'
+                      borderRadius: '18px',
+                      padding: '14px'
                     }}
                   >
                     {/* Post Author Header */}
@@ -6159,122 +7211,82 @@ function App() {
         </section>
 
         {/* ═══════════════════════════════════════════════════════════════
-           EXPLORE SECTION (Rooms, Stage, Games)
+           TRENDING REELS / SHORTS
            ═══════════════════════════════════════════════════════════════ */}
-        <section id="explore" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 24px', padding: '0 16px', boxSizing: 'border-box' }}>
-          <h2 style={{ margin: '0 0 12px 2px', fontSize: '21px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.5px' }}>
-            Explore
-          </h2>
-
-          {/* 1. Explore Rooms */}
-          <div style={{ background: 'var(--bg-card)', borderRadius: '20px', padding: '16px 18px', marginBottom: '14px', boxShadow: '0 4px 18px rgba(0, 0, 0, 0.05)', border: '1px solid var(--border)' }}>
-            <div
-              onClick={() => { window.history.pushState({}, '', '/join-rooms'); setCurrentPath('/join-rooms'); window.scrollTo(0, 0); }}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', marginBottom: '12px' }}
+        <section id="trending-reels" style={{ padding: '0 16px 16px', maxWidth: '460px', margin: '0 auto', boxSizing: 'border-box', width: '100%' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '10px' }}>
+            <div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '3px 9px', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', fontSize: '10px', fontWeight: '800', letterSpacing: '0.5px', marginBottom: '3px' }}>
+                <span>🔥</span> CASEILY REELS
+              </div>
+              <h2 style={{ fontSize: '18px', fontWeight: '900', color: 'var(--ink-strong)', margin: 0, letterSpacing: '-0.4px' }}>
+                Shorts & Drops
+              </h2>
+            </div>
+            <button 
+              onClick={() => { window.history.pushState({}, '', '/reels'); setCurrentPath('/reels'); window.scrollTo(0, 0); }}
+              style={{ background: 'none', border: 'none', color: '#1e3fd1', fontWeight: '700', fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: '2px 0', whiteSpace: 'nowrap' }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '22px' }}>🚪</span>
-                <div>
-                  <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)', margin: 0 }}>Rooms</h3>
-                  <div style={{ fontSize: '12px', color: 'var(--ink-muted)', fontWeight: '600', marginTop: '2px' }}>Connect with insiders</div>
-                </div>
-              </div>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-            </div>
-            <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', scrollbarWidth: 'none' }}>
-              {[
-                { name: 'Unboxing Videos', active: '25 users', emoji: '📦', id: 'unboxing' },
-                { name: 'Custom Orders', active: '10 users', emoji: '🎨', id: 'custom-orders' }
-              ].map((r) => (
-                <div
-                  key={r.id}
-                  onClick={() => { window.history.pushState({}, '', `/insider-room/${r.id}`); setCurrentPath(`/insider-room/${r.id}`); window.scrollTo(0, 0); }}
-                  style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', background: 'var(--bg-secondary)', borderRadius: '14px', padding: '10px 14px', border: '1px solid var(--border)', whiteSpace: 'nowrap', flexShrink: 0 }}
-                >
-                  <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'var(--bg-card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>{r.emoji}</div>
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: '700', color: 'var(--ink-strong)' }}>{r.name}</div>
-                    <div style={{ fontSize: '11px', color: '#10b981', fontWeight: '600' }}>● {r.active}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
+              Watch all <span>&rarr;</span>
+            </button>
           </div>
 
-          {/* 2. Stage (Live Events) */}
-          <div id="stage" style={{ marginBottom: '14px' }}>
-            {liveEvents.length > 0 ? (
-              <div style={{ display: 'grid', gap: '12px' }}>
-                {liveEvents.map(ev => (
-                  <div
-                    key={ev.id}
-                    onClick={() => { setSelectedEvent(ev); window.history.pushState({}, '', '/stage-detail'); setCurrentPath('/stage-detail'); window.scrollTo(0, 0); }}
-                    style={{ background: 'var(--bg-card)', borderRadius: '20px', padding: '18px', boxShadow: '0 4px 18px rgba(0,0,0,0.06)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '10px', cursor: 'pointer' }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'linear-gradient(135deg, #ef4444, #f97316)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: '900', fontSize: '20px' }}>🎙️</div>
-                      <div>
-                        <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)' }}>{ev.title}</h3>
-                        <div style={{ fontSize: '12.5px', color: 'var(--ink-muted)', fontWeight: '600' }}>{ev.date} at {ev.time}</div>
-                      </div>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--ink-muted)' }}>{ev.description}</p>
-                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#1e3fd1', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span>📍</span> {ev.location}
-                    </div>
-                    {ev.video_url && (
-                      <div style={{ marginTop: '4px', padding: '12px', background: 'linear-gradient(135deg, #1d4ed8, #3b82f6)', color: '#fff', borderRadius: '12px', textAlign: 'center', fontWeight: '800', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                        <span style={{ width: '10px', height: '10px', background: '#ef4444', borderRadius: '50%' }}></span>
-                        Open Stage - Click to Join
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
+          {/* Reels Horizontal Scroll Container */}
+          <div style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: 'minmax(122px, 134px)', gap: '10px', overflowX: 'auto', paddingBottom: '6px', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
+            {computedAllReels.slice(0, 8).map((reel, idx) => (
               <div
-                onClick={() => { setSelectedEvent({ id: 'general_stage', title: 'Open Stage', description: 'Hang out and chat!', location: 'Virtual', date: 'Always Open', time: '24/7' }); window.history.pushState({}, '', '/stage-detail'); setCurrentPath('/stage-detail'); window.scrollTo(0, 0); }}
-                style={{ padding: '26px 20px', background: 'linear-gradient(135deg, #1e3fd1, #3b82f6)', color: '#fff', borderRadius: '20px', textAlign: 'center', cursor: 'pointer', boxShadow: '0 10px 28px rgba(30, 63, 209, 0.25)', border: '1px solid rgba(255,255,255,0.2)' }}
+                key={reel.id || idx}
+                onClick={() => {
+                  window.history.pushState({}, '', '/reels');
+                  setCurrentPath('/reels');
+                  window.scrollTo(0, 0);
+                }}
+                style={{
+                  position: 'relative',
+                  aspectRatio: '9/16',
+                  borderRadius: '16px',
+                  overflow: 'hidden',
+                  background: '#0b1120',
+                  cursor: 'pointer',
+                  scrollSnapAlign: 'start',
+                  boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
+                  transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.transform = 'translateY(-3px)'
+                  const v = e.currentTarget.querySelector('video')
+                  if (v) v.play().catch(() => {})
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.transform = 'translateY(0)'
+                  const v = e.currentTarget.querySelector('video')
+                  if (v) { v.pause(); v.currentTime = 0; }
+                }}
               >
-                <div style={{ fontSize: '42px', marginBottom: '8px' }}>🎭</div>
-                <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '900' }}>Stage — No events for now</h3>
-                <p style={{ fontSize: '13.5px', opacity: 0.92, marginTop: '6px', marginBottom: 0 }}>The stage is always open. Click to chat!</p>
-              </div>
-            )}
-          </div>
-
-          {/* 3. Insider Games */}
-          <div style={{ background: 'var(--bg-card)', borderRadius: '20px', padding: '16px 18px', boxShadow: '0 4px 18px rgba(0, 0, 0, 0.05)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '20px' }}>🎮</span>
-                <h3 style={{ fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)', margin: 0 }}>Games</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => { window.history.pushState({}, '', '/insider-games'); setCurrentPath('/insider-games'); window.scrollTo(0, 0); }}
-                style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '20px', padding: '6px 12px', color: 'var(--accent)', fontWeight: '700', fontSize: '11.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-              >
-                VIEW ALL <span style={{ fontSize: '14px' }}>›</span>
-              </button>
-            </div>
-            <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', scrollbarWidth: 'none' }}>
-              {[
-                { name: 'Tic Tac Toe', emoji: '❌', id: 'tic-tac-toe' },
-                { name: 'Connect Four', emoji: '🔴', id: 'connect-four' },
-                { name: 'Memory Match', emoji: '🃏', id: 'memory-match' },
-                { name: 'Water Sort', emoji: '🧪', id: 'water-sort' }
-              ].map((g) => (
-                <div
-                  key={g.id}
-                  onClick={() => { window.history.pushState({}, '', `/insider-game/${g.id}`); setCurrentPath(`/insider-game/${g.id}`); window.scrollTo(0, 0); }}
-                  style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', background: 'var(--bg-secondary)', borderRadius: '14px', padding: '10px 14px', border: '1px solid var(--border)', whiteSpace: 'nowrap', flexShrink: 0 }}
-                >
-                  <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'var(--bg-card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>{g.emoji}</div>
-                  <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--ink-strong)' }}>{g.name}</span>
+                <video
+                  src={reel.videoSrc}
+                  poster={reel.thumbnailUrl}
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+                {/* Play Badge */}
+                <div style={{ position: 'absolute', top: '8px', right: '8px', width: '28px', height: '28px', borderRadius: '50%', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
                 </div>
-              ))}
-            </div>
+                {/* Overlay Gradient & Caption */}
+                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.2) 50%, transparent 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px', pointerEvents: 'none' }}>
+                  <div style={{ color: '#fff', fontSize: '12px', fontWeight: '700', lineHeight: 1.3, textShadow: '0 1px 3px rgba(0,0,0,0.7)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {reel.text}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px', color: 'rgba(255,255,255,0.85)', fontSize: '11px', fontWeight: '600' }}>
+                    <span>❤️</span> {reel.likes || 180 + idx * 25}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -6285,6 +7297,7 @@ function App() {
             onClose={() => setActiveStoryHighlight(null)}
           />
         )}
+        </div>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════
@@ -6559,48 +7572,318 @@ function App() {
           </div>
         </div>
       </section>
+      </>
+      )}
 
-
-
-      {/* ─── BOTTOM NAV PILL ─── */}
-      {currentPath !== '/insiders' && (
-      <div className="mobile-dashboard" style={{
+      {/* ─── FLOATING APPLE-GLASS BOTTOM NAVBAR WITH SMOOTH ANIMATED INDICATOR ─── */}
+      {currentPath !== '/insiders' && (() => {
+        const activeNavIdx = (currentPath === '/profile' || showAuthModal || shortcutMenuOpen)
+          ? 4
+          : (currentPath === '/hub' || currentPath === '/insiders')
+            ? 3
+            : currentPath === '/explore'
+              ? 2
+              : currentPath === '/reels'
+                ? 1
+                : 0;
+        const activeLabelColor = theme === 'dark' ? '#60a5fa' : '#1d4ed8';
+        return (
+      <nav aria-label="Primary bottom navigation" className="apple-glass-bottom-nav" style={{
         position: 'fixed',
-        bottom: '24px',
+        bottom: '16px',
         left: '50%',
         transform: 'translateX(-50%)',
-        backgroundColor: 'var(--bg-card)',
-        borderRadius: '32px',
-        padding: '12px 24px',
+        background: theme === 'dark' ? 'rgba(28, 28, 30, 0.86)' : 'rgba(255, 255, 255, 0.88)',
+        borderRadius: '30px',
+        padding: '7px 8px 6px',
         display: 'flex',
         alignItems: 'center',
-        boxShadow: DIWALI_THEME ? '0 12px 32px rgba(0,0,0,0.35), 0 0 16px rgba(245, 179, 1, 0.25)' : '0 12px 32px rgba(0,0,0,0.2)',
-        border: DIWALI_THEME ? '1.5px solid rgba(245, 179, 1, 0.5)' : '1px solid var(--border)',
+        boxShadow: DIWALI_THEME
+          ? '0 12px 32px rgba(0,0,0,0.35), 0 0 16px rgba(245, 179, 1, 0.25)'
+          : '0 12px 32px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.78)',
+        border: DIWALI_THEME
+          ? '1.5px solid rgba(245, 179, 1, 0.5)'
+          : (theme === 'dark' ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid rgba(255, 255, 255, 0.94)'),
         zIndex: 99999,
-        width: 'max-content',
-        maxWidth: '90vw',
-        justifyContent: 'space-between',
-        backdropFilter: 'blur(20px)'
+        width: 'min(92vw, 410px)',
+        backdropFilter: 'blur(24px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(24px) saturate(180%)'
       }}>
-        <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: activeSection === 'track' ? 'var(--accent)' : 'transparent', color: activeSection === 'track' ? '#ffffff' : 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} onClick={() => scrollTo('track')}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-        </div>
-        <div style={{ color: activeSection === 'reviews' ? '#ffffff' : 'var(--accent)', backgroundColor: activeSection === 'reviews' ? 'var(--accent)' : 'transparent', borderRadius: '50%', width: '48px', height: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} onClick={() => scrollTo('reviews')}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-        </div>
-        <div style={{ color: activeSection === 'blog' ? '#ffffff' : 'var(--accent)', backgroundColor: activeSection === 'blog' ? 'var(--accent)' : 'transparent', borderRadius: '50%', width: '48px', height: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} onClick={() => scrollTo('blog')}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-        </div>
-        
-        <div style={{ color: 'var(--accent)', width: '48px', height: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', borderRadius: '50%' }} onClick={() => { window.history.pushState({}, '', '/reels'); setCurrentPath('/reels'); window.scrollTo(0, 0); }}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>
-        </div>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%' }}>
+          {/* Smooth sliding active royal-blue circle pill */}
+          <div
+            aria-hidden="true"
+            className="apple-glass-nav-pill"
+            style={{
+              position: 'absolute',
+              top: '1px',
+              left: `calc(${activeNavIdx * 20}% + 10% - 17px)`,
+              width: '34px',
+              height: '34px',
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.36)',
+              transition: 'left 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.25s ease',
+              pointerEvents: 'none',
+              zIndex: 0
+            }}
+          />
 
-        <div style={{ color: 'var(--accent)', width: '48px', height: '48px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', borderRadius: '50%' }} onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          {/* 1. Home */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowAuthModal(false);
+              setShortcutMenuOpen(false);
+              if (currentPath !== '/') {
+                window.history.pushState({}, '', '/');
+                setCurrentPath('/');
+              }
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              setActiveSection('track');
+            }}
+            style={{
+              flex: 1,
+              position: 'relative',
+              zIndex: 1,
+              background: 'none',
+              border: 'none',
+              padding: '2px 0',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '3px',
+              cursor: 'pointer'
+            }}
+          >
+            <div style={{
+              width: '34px',
+              height: '32px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: activeNavIdx === 0 ? '#ffffff' : 'var(--ink-strong)',
+              transform: activeNavIdx === 0 ? 'scale(1.06)' : 'scale(1)',
+              transition: 'color 0.24s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
+            }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5H15v-5.5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5.5H4.5A1.5 1.5 0 0 1 3 20v-9.5z" />
+              </svg>
+            </div>
+            <span style={{
+              fontSize: '10.5px',
+              fontWeight: activeNavIdx === 0 ? '700' : '600',
+              color: activeNavIdx === 0 ? activeLabelColor : 'var(--ink-strong)',
+              letterSpacing: '-0.1px',
+              transition: 'color 0.24s ease'
+            }}>Home</span>
+          </button>
+
+          {/* 2. Reels */}
+          <button
+            type="button"
+            onClick={() => {
+              window.history.pushState({}, '', '/reels');
+              setCurrentPath('/reels');
+              window.scrollTo(0, 0);
+            }}
+            style={{
+              flex: 1,
+              position: 'relative',
+              zIndex: 1,
+              background: 'none',
+              border: 'none',
+              padding: '2px 0',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '3px',
+              cursor: 'pointer'
+            }}
+          >
+            <div style={{
+              width: '34px',
+              height: '32px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: activeNavIdx === 1 ? '#ffffff' : 'var(--ink-strong)',
+              transform: activeNavIdx === 1 ? 'scale(1.06)' : 'scale(1)',
+              transition: 'color 0.24s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
+            }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 11h16v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8z"></path>
+                <path d="M4 11l-1-4.5a1.5 1.5 0 0 1 1.1-1.8L18.5 2a1.5 1.5 0 0 1 1.8 1.1L21 6.5 4 11z"></path>
+                <line x1="8.5" y1="4.2" x2="10.5" y2="9.3"></line>
+                <line x1="14" y1="3" x2="16" y2="8"></line>
+                <polygon points="10.5 13.8 15 16 10.5 18.2 10.5 13.8" fill="currentColor" stroke="none"></polygon>
+              </svg>
+            </div>
+            <span style={{
+              fontSize: '10.5px',
+              fontWeight: activeNavIdx === 1 ? '700' : '600',
+              color: activeNavIdx === 1 ? activeLabelColor : 'var(--ink-strong)',
+              letterSpacing: '-0.1px',
+              transition: 'color 0.24s ease'
+            }}>Reels</span>
+          </button>
+
+          {/* 3. Explore */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowAuthModal(false);
+              setShortcutMenuOpen(false);
+              window.history.pushState({}, '', '/explore');
+              setCurrentPath('/explore');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            style={{
+              flex: 1,
+              position: 'relative',
+              zIndex: 1,
+              background: 'none',
+              border: 'none',
+              padding: '2px 0',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '3px',
+              cursor: 'pointer'
+            }}
+          >
+            <div style={{
+              width: '34px',
+              height: '32px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: activeNavIdx === 2 ? '#ffffff' : 'var(--ink-strong)',
+              transform: activeNavIdx === 2 ? 'scale(1.06)' : 'scale(1)',
+              transition: 'color 0.24s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
+            }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9.5"></circle>
+                <polygon points="15.8 8.2 13.8 13.8 8.2 15.8 10.2 10.2 15.8 8.2" fill={activeNavIdx === 2 ? '#ffffff' : 'none'} stroke="currentColor" strokeWidth="1.8"></polygon>
+              </svg>
+            </div>
+            <span style={{
+              fontSize: '10.5px',
+              fontWeight: activeNavIdx === 2 ? '700' : '600',
+              color: activeNavIdx === 2 ? activeLabelColor : 'var(--ink-strong)',
+              letterSpacing: '-0.1px',
+              transition: 'color 0.24s ease'
+            }}>Explore</span>
+          </button>
+
+          {/* 4. Hub */}
+          <button
+            type="button"
+            onClick={() => {
+              setShowAuthModal(false);
+              setShortcutMenuOpen(false);
+              window.history.pushState({}, '', '/hub');
+              setCurrentPath('/hub');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            style={{
+              flex: 1,
+              position: 'relative',
+              zIndex: 1,
+              background: 'none',
+              border: 'none',
+              padding: '2px 0',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '3px',
+              cursor: 'pointer'
+            }}
+          >
+            <div style={{
+              width: '34px',
+              height: '32px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: activeNavIdx === 3 ? '#ffffff' : 'var(--ink-strong)',
+              transform: activeNavIdx === 3 ? 'scale(1.06)' : 'scale(1)',
+              transition: 'color 0.24s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
+            }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="4" y="4" width="6.5" height="6.5" rx="1.6"></rect>
+                <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"></rect>
+                <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"></rect>
+                <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"></rect>
+              </svg>
+            </div>
+            <span style={{
+              fontSize: '10.5px',
+              fontWeight: activeNavIdx === 3 ? '700' : '600',
+              color: activeNavIdx === 3 ? activeLabelColor : 'var(--ink-strong)',
+              letterSpacing: '-0.1px',
+              transition: 'color 0.24s ease'
+            }}>Hub</span>
+          </button>
+
+          {/* 5. Profile */}
+          <button
+            type="button"
+            onClick={() => {
+              if (currentUser) {
+                setShowAuthModal(false);
+                setShortcutMenuOpen(false);
+                setActiveProfileSheet(null);
+                window.history.pushState({}, '', '/profile');
+                setCurrentPath('/profile');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else {
+                setAuthMode('login');
+                setShowAuthModal(true);
+              }
+            }}
+            style={{
+              flex: 1,
+              position: 'relative',
+              zIndex: 1,
+              background: 'none',
+              border: 'none',
+              padding: '2px 0',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '3px',
+              cursor: 'pointer'
+            }}
+          >
+            <div style={{
+              width: '34px',
+              height: '32px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: activeNavIdx === 4 ? '#ffffff' : 'var(--ink-strong)',
+              transform: activeNavIdx === 4 ? 'scale(1.06)' : 'scale(1)',
+              transition: 'color 0.24s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
+            }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9.5"></circle>
+                <circle cx="12" cy="9.2" r="3"></circle>
+                <path d="M6.8 19.2c1.2-2.2 3.1-3.2 5.2-3.2s4 1 5.2 3.2"></path>
+              </svg>
+            </div>
+            <span style={{
+              fontSize: '10.5px',
+              fontWeight: activeNavIdx === 4 ? '700' : '600',
+              color: activeNavIdx === 4 ? activeLabelColor : 'var(--ink-strong)',
+              letterSpacing: '-0.1px',
+              transition: 'color 0.24s ease'
+            }}>Profile</span>
+          </button>
         </div>
-      </div>
-      )}
+      </nav>
+        );
+      })()}
 
       {/* ─── MINIMAL FESTIVE FOOTER WISH BANNER ─── */}
       {DIWALI_THEME && (
@@ -6623,6 +7906,7 @@ function App() {
           <span>✨</span>
         </div>
       )}
+      {!['/explore', '/hub', '/profile'].includes(currentPath) && (
       <footer className="footer-large">
         <div className="container">
           <div className="footer-large-grid">
@@ -6700,6 +7984,7 @@ function App() {
           </div>
         </div>
       </footer>
+      )}
 
       {/* Resale Estimator Modal */}
       {showResaleModal && (

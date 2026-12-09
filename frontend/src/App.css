@@ -1970,15 +1970,68 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   QUICK LINKS BAR
-/* ─── QUICK LINKS BAR (3D Illustrated Icons Grid) ─── */
+   APPLE GLASS LAYOUT & QUICK LINKS BAR
+   ═══════════════════════════════════════════════════════════════ */
+.hero-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.apple-glass-sheet {
+  background: radial-gradient(circle at 12% 8%, rgba(59, 130, 246, 0.08), transparent 40%),
+              radial-gradient(circle at 88% 18%, rgba(99, 102, 241, 0.07), transparent 45%),
+              linear-gradient(180deg, rgba(248, 250, 252, 0.94) 0%, rgba(241, 245, 249, 0.97) 100%);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-top: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.16);
+}
+
+[data-theme="dark"] .apple-glass-sheet {
+  background: radial-gradient(circle at 12% 8%, rgba(59, 130, 246, 0.12), transparent 40%),
+              radial-gradient(circle at 88% 18%, rgba(99, 102, 241, 0.1), transparent 45%),
+              linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(11, 17, 32, 0.98) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.45);
+}
+
+.apple-glass-card {
+  background: rgba(255, 255, 255, 0.68) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 6px 22px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+[data-theme="dark"] .apple-glass-card {
+  background: rgba(30, 41, 59, 0.56) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+.apple-glass-promo {
+  background: rgba(30, 63, 209, 0.08);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(30, 63, 209, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 2px 10px rgba(30, 63, 209, 0.06);
+  color: #1e3a8a;
+}
+
+[data-theme="dark"] .apple-glass-promo {
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #bfdbfe;
+}
+
+/* ─── QUICK LINKS BAR (3D Illustrated Icons Grid — Compact Apple Glass) ─── */
 .quick-links-bar {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  max-width: 390px;
-  margin: 24px auto 0;
-  padding: 8px 12px 16px;
+  gap: 9px;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 2px 0 4px;
   box-sizing: border-box;
 }
 
@@ -1989,14 +2042,16 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
   justify-content: center;
   position: relative;
   overflow: hidden;
-  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
-  border: 1px solid rgba(30, 63, 209, 0.07);
+  background: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
   border-radius: 18px;
   width: 100%;
-  min-height: 116px;
-  padding: 14px 8px 12px;
+  min-height: 90px;
+  padding: 10px 6px 9px;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.92);
   transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -2029,14 +2084,14 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 
 @keyframes iconLiveFloat {
   0%, 100% { transform: translateY(0px) scale(1); }
-  50% { transform: translateY(-3px) scale(1.03); }
+  50% { transform: translateY(-2.5px) scale(1.03); }
 }
 
 .quick-link-btn:hover {
-  transform: translateY(-3px) scale(1.02);
-  background: linear-gradient(145deg, #ffffff 0%, #e8effd 100%);
-  border-color: rgba(30, 95, 209, 0.2);
-  box-shadow: 0 10px 26px rgba(30, 95, 209, 0.14), 0 3px 8px rgba(0, 0, 0, 0.05);
+  transform: translateY(-2px) scale(1.02);
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(30, 95, 209, 0.22);
+  box-shadow: 0 8px 22px rgba(30, 95, 209, 0.12), inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
 .quick-link-btn:active {
@@ -2045,27 +2100,27 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 }
 
 .quick-link-btn.active {
-  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
-  border: 1px solid rgba(30, 63, 209, 0.08);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(0, 0, 0, 0.04);
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(30, 63, 209, 0.14);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .quick-link-btn.active:hover {
-  background: linear-gradient(145deg, #ffffff 0%, #e8effd 100%);
-  box-shadow: 0 10px 26px rgba(30, 95, 209, 0.14), 0 3px 8px rgba(0, 0, 0, 0.05);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 8px 22px rgba(30, 95, 209, 0.12);
 }
 
 .quick-link-icon {
-  width: 54px;
-  height: 54px;
+  width: 42px;
+  height: 42px;
   object-fit: contain;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   display: block;
   flex-shrink: 0;
   pointer-events: none;
   position: relative;
   z-index: 1;
-  filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.12));
+  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.12));
   animation: iconLiveFloat 3.4s ease-in-out infinite;
   transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
 }
@@ -2081,18 +2136,18 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 
 .quick-link-btn:hover .quick-link-icon {
   animation-play-state: paused;
-  transform: translateY(-3px) scale(1.12);
-  filter: drop-shadow(0 8px 14px rgba(30, 95, 209, 0.22));
+  transform: translateY(-2px) scale(1.12);
+  filter: drop-shadow(0 6px 12px rgba(30, 95, 209, 0.22));
 }
 
 .quick-link-btn span {
   position: relative;
   z-index: 1;
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 700;
   text-align: center;
-  line-height: 1.25;
-  color: #111111;
+  line-height: 1.2;
+  color: #0f172a;
   word-break: keep-all;
   overflow-wrap: normal;
   word-wrap: normal;
@@ -2100,9 +2155,9 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 }
 
 [data-theme="dark"] .quick-link-btn {
-  background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  background: rgba(30, 41, 59, 0.58);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 [data-theme="dark"] .quick-link-btn::before {
@@ -2110,8 +2165,8 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 }
 
 [data-theme="dark"] .quick-link-btn:hover {
-  background: linear-gradient(145deg, #273549 0%, #1e293b 100%);
-  border-color: rgba(96, 165, 250, 0.3);
+  background: rgba(51, 65, 85, 0.72);
+  border-color: rgba(96, 165, 250, 0.32);
 }
 
 [data-theme="dark"] .quick-link-btn span {
@@ -2487,4 +2542,95 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 
 .marquee-container:hover {
   animation-play-state: paused !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   EXPLORE VIEW & ANIMATED BOTTOM NAV INDICATOR
+   ═══════════════════════════════════════════════════════════════ */
+@keyframes exploreSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes exploreBlockRise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.explore-page-enter {
+  animation: exploreSheetIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.explore-block-1 {
+  animation: exploreBlockRise 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+}
+
+.explore-block-2 {
+  animation: exploreBlockRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.explore-block-3 {
+  animation: exploreBlockRise 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+.explore-bento-card {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.24s ease;
+  will-change: transform;
+}
+
+.explore-bento-card:hover {
+  transform: translateY(-3px);
+}
+
+.explore-bento-card:active {
+  transform: scale(0.975);
+}
+
+.explore-stage-card {
+  background: linear-gradient(155deg, rgba(199, 210, 254, 0.45) 0%, rgba(165, 243, 252, 0.72) 52%, rgba(153, 246, 228, 0.78) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 10px 26px rgba(14, 116, 144, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+[data-theme="dark"] .explore-stage-card {
+  background: linear-gradient(155deg, rgba(30, 58, 138, 0.48) 0%, rgba(15, 118, 110, 0.42) 100%);
+  border: 1px solid rgba(165, 243, 252, 0.18);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.explore-games-card {
+  background: linear-gradient(155deg, rgba(186, 230, 253, 0.72) 0%, rgba(199, 210, 254, 0.74) 55%, rgba(221, 214, 254, 0.82) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 10px 26px rgba(79, 70, 229, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+[data-theme="dark"] .explore-games-card {
+  background: linear-gradient(155deg, rgba(30, 64, 175, 0.45) 0%, rgba(91, 33, 182, 0.42) 100%);
+  border: 1px solid rgba(199, 210, 254, 0.18);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explore-page-enter,
+  .explore-block-1,
+  .explore-block-2,
+  .explore-block-3 {
+    animation: none !important;
+  }
+  .explore-bento-card,
+  .apple-glass-nav-pill {
+    transition: none !important;
+  }
 }
