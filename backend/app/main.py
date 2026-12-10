@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import StreamingResponse
-from .routers import tracking, reviews, insiders, reels, chat, notifications, news, auth, drops, events, games
+from .routers import tracking, reviews, insiders, reels, chat, notifications, news, auth, drops, events, games, stories
 from .db import fs
 import gridfs
 
@@ -27,6 +27,7 @@ app.include_router(drops.router)
 app.include_router(auth.router, prefix="/api/auth")
 app.include_router(events.router, prefix="/api")
 app.include_router(games.router)
+app.include_router(stories.router)
 
 import os
 import mimetypes
@@ -54,6 +55,7 @@ async def startup_sync_reviews():
                     print(f"✅ Auto-seeded {len(to_insert)} missing reviews into MongoDB on startup.")
         except Exception as e:
             print("Startup reviews sync error:", e)
+    stories.seed_default_stories()
 
 @app.api_route("/uploads/{filename:path}", methods=["GET", "HEAD"])
 async def get_upload(filename: str):

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react'
+import { createPortal } from 'react-dom'
 import './App.css'
 import { useTilt } from './useTilt'
 import { TiltCard } from './TiltCard'
@@ -8,7 +9,7 @@ const TicTacToeGame = lazy(() => import('./InsiderGames').then(m => ({ default: 
 const ConnectFourGame = lazy(() => import('./InsiderGames').then(m => ({ default: m.ConnectFourGame })))
 const MemoryMatchGame = lazy(() => import('./InsiderGames').then(m => ({ default: m.MemoryMatchGame })))
 const WaterSortGame = lazy(() => import('./InsiderGames').then(m => ({ default: m.WaterSortGame })))
-const ReelsPage = lazy(() => import('./ReelsPage'))
+import ReelsPage from './ReelsPage'
 import CommunityWall from './components/CommunityWall'
 import OptimizedImage from './components/OptimizedImage'
 import imageCompression from 'browser-image-compression'
@@ -137,16 +138,35 @@ function Stars({ count }) {
 }
 
 // ═════════════════════════════════════════════════════════════════════════
+// Resolve static public paths, remote S3/Cloudinary URLs, and GridFS /uploads filenames
+function resolveStoryMedia(src) {
+  if (!src) return ''
+  if (src.startsWith('http://') || src.startsWith('https://') || src.startsWith('data:') || src.startsWith('/')) {
+    return src
+  }
+  return `${API_URL}/uploads/${src}`
+}
+
+function isVideoMedia(src) {
+  if (!src || typeof src !== 'string') return false
+  const clean = src.split('?')[0].toLowerCase()
+  return clean.endsWith('.mp4') || clean.endsWith('.webm') || clean.endsWith('.mov') || clean.includes('/video/upload/')
+}
+
+// ═════════════════════════════════════════════════════════════════════════
 // INSTAGRAM STORY VIEWER
 // ═════════════════════════════════════════════════════════════════════════
 function StoryViewer({ highlight, onClose }) {
+  const slides = Array.isArray(highlight?.stories) && highlight.stories.length > 0
+    ? highlight.stories
+    : (highlight?.cover ? [highlight.cover] : ['/og-image.png'])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [progress, setProgress] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
   const timerRef = useRef(null)
   const startTimeRef = useRef(null)
   const elapsedRef = useRef(0)
-  const DURATION = 3000 // 3 seconds per story
+  const DURATION = 4000 // 4 seconds per story
 
   // Lock body scroll when open
   useEffect(() => {
@@ -168,7 +188,7 @@ function StoryViewer({ highlight, onClose }) {
       if (pct >= 1) {
         // Move to next story
         elapsedRef.current = 0
-        if (currentIndex < highlight.stories.length - 1) {
+        if (currentIndex < slides.length - 1) {
           setCurrentIndex(i => i + 1)
         } else {
           onClose()
@@ -180,7 +200,7 @@ function StoryViewer({ highlight, onClose }) {
 
     timerRef.current = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(timerRef.current)
-  }, [currentIndex, isPaused, highlight.stories.length, onClose])
+  }, [currentIndex, isPaused, slides.length, onClose])
 
   // Reset progress on index change
   useEffect(() => {
@@ -199,7 +219,7 @@ function StoryViewer({ highlight, onClose }) {
 
   function goNext() {
     elapsedRef.current = 0
-    if (currentIndex < highlight.stories.length - 1) {
+    if (currentIndex < slides.length - 1) {
       setCurrentIndex(i => i + 1)
     } else {
       onClose()
@@ -213,12 +233,15 @@ function StoryViewer({ highlight, onClose }) {
     }
   }
 
-  return (
+  const activeMediaUrl = resolveStoryMedia(slides[currentIndex])
+  const coverUrl = resolveStoryMedia(highlight?.cover)
+
+  return createPortal(
     <div className="story-viewer-overlay" onClick={onClose}>
       <div className="story-viewer-container" onClick={e => e.stopPropagation()}>
         {/* Progress bars */}
         <div className="story-progress-bar-container">
-          {highlight.stories.map((_, i) => (
+          {slides.map((_, i) => (
             <div key={i} className="story-progress-track">
               <div
                 className="story-progress-fill"
@@ -234,7 +257,13 @@ function StoryViewer({ highlight, onClose }) {
         {/* Header */}
         <div className="story-header">
           <div className="story-header-left">
-            <img src={highlight.cover} alt="" className="story-header-avatar" />
+            {coverUrl ? (
+              <img src={coverUrl} alt="" className="story-header-avatar" />
+            ) : (
+              <div className="story-header-avatar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1e293b', fontSize: '16px' }}>
+                {highlight?.emoji || '✨'}
+              </div>
+            )}
             <span className="story-header-name">caseily</span>
             <span className="story-header-time">• {highlight.label}</span>
           </div>
@@ -243,13 +272,25 @@ function StoryViewer({ highlight, onClose }) {
           </button>
         </div>
 
-        {/* Story image */}
-        <img
-          src={highlight.stories[currentIndex]}
-          alt={`Story ${currentIndex + 1}`}
-          className="story-image"
-          draggable={false}
-        />
+        {/* Story media (image or video) */}
+        {isVideoMedia(activeMediaUrl) ? (
+          <video
+            key={activeMediaUrl}
+            src={activeMediaUrl}
+            autoPlay
+            playsInline
+            muted
+            loop
+            className="story-image"
+          />
+        ) : (
+          <img
+            src={activeMediaUrl}
+            alt={`Story ${currentIndex + 1}`}
+            className="story-image"
+            draggable={false}
+          />
+        )}
 
         {/* Touch zones */}
         <div
@@ -269,7 +310,8 @@ function StoryViewer({ highlight, onClose }) {
           onTouchEnd={handleResume}
         />
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -500,6 +542,14 @@ function AdminDashboard({ onReelsUpdated }) {
   const [reelError, setReelError] = useState('')
   const [reelSuccess, setReelSuccess] = useState('')
   const [reuploadingId, setReuploadingId] = useState(null)
+  const [adminStories, setAdminStories] = useState([])
+  const [loadingStories, setLoadingStories] = useState(false)
+  const [storyForm, setStoryForm] = useState({ label: '', emoji: '' })
+  const [storyCoverFile, setStoryCoverFile] = useState(null)
+  const [storySlideFiles, setStorySlideFiles] = useState([])
+  const [storySubmitting, setStorySubmitting] = useState(false)
+  const [storyError, setStoryError] = useState('')
+  const [storySuccess, setStorySuccess] = useState('')
   const isLoggedIn = !!token
 
   // Generate and cleanup object URL for local video preview
@@ -833,6 +883,106 @@ function AdminDashboard({ onReelsUpdated }) {
     setLoadingNews(false)
   }
 
+  async function fetchAdminStories() {
+    setLoadingStories(true)
+    try {
+      const res = await fetch(`${API_URL}/api/admin/stories`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store'
+      })
+      if (res.status === 401) { handleLogout(); return }
+      const data = await res.json()
+      setAdminStories(data.stories || [])
+    } catch (err) { console.error(err) }
+    setLoadingStories(false)
+  }
+
+  async function handleCreateStory(e) {
+    e.preventDefault()
+    if (!storyForm.label.trim()) {
+      setStoryError('Please enter a story title/label.')
+      return
+    }
+    setStorySubmitting(true)
+    setStoryError('')
+    setStorySuccess('')
+    try {
+      const form = new FormData()
+      form.append('label', storyForm.label.trim())
+      form.append('emoji', storyForm.emoji.trim())
+      if (storyCoverFile) {
+        form.append('cover', storyCoverFile)
+      }
+      if (storySlideFiles && storySlideFiles.length > 0) {
+        Array.from(storySlideFiles).forEach(file => form.append('slides', file))
+      }
+      const res = await fetch(`${API_URL}/api/admin/stories`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.detail || 'Failed to publish story')
+      }
+      setStoryForm({ label: '', emoji: '' })
+      setStoryCoverFile(null)
+      setStorySlideFiles([])
+      const coverInput = document.getElementById('admin-story-cover-input')
+      const slidesInput = document.getElementById('admin-story-slides-input')
+      if (coverInput) coverInput.value = ''
+      if (slidesInput) slidesInput.value = ''
+      setStorySuccess('✓ Story published to Spotlight & saved to database!')
+      fetchAdminStories()
+      window.dispatchEvent(new Event('caseily_stories_updated'))
+    } catch (err) {
+      setStoryError(err.message || 'Failed to upload story')
+    } finally {
+      setStorySubmitting(false)
+    }
+  }
+
+  async function handleAddStorySlides(storyId, files) {
+    if (!files || files.length === 0) return
+    try {
+      const form = new FormData()
+      Array.from(files).forEach(f => form.append('slides', f))
+      const res = await fetch(`${API_URL}/api/admin/stories/${storyId}/slides`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        alert(d.detail || 'Failed to add slides')
+        return
+      }
+      fetchAdminStories()
+      window.dispatchEvent(new Event('caseily_stories_updated'))
+    } catch (err) {
+      alert('Failed to upload slides')
+    }
+  }
+
+  async function handleDeleteStory(storyId) {
+    if (!window.confirm('Delete this Spotlight story permanently from the website?')) return
+    try {
+      const res = await fetch(`${API_URL}/api/admin/stories/${storyId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (res.ok) {
+        setAdminStories(prev => prev.filter(s => s.id !== storyId))
+        window.dispatchEvent(new Event('caseily_stories_updated'))
+      } else {
+        const d = await res.json().catch(() => ({}))
+        alert(d.detail || 'Delete failed')
+      }
+    } catch (err) {
+      alert('Error deleting story')
+    }
+  }
+
   useEffect(() => {
     if (isLoggedIn) {
       if (adminTab === 'reviews') fetchReviews()
@@ -844,6 +994,7 @@ function AdminDashboard({ onReelsUpdated }) {
       if (adminTab === 'drops') fetchAdminDrops()
       if (adminTab === 'events') fetchAdminEvents()
       if (adminTab === 'reels') fetchAdminReels()
+      if (adminTab === 'stories') fetchAdminStories()
     }
   }, [isLoggedIn, adminTab])
 
@@ -1099,8 +1250,9 @@ function AdminDashboard({ onReelsUpdated }) {
           <button onClick={() => setAdminTab('drops')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'drops' ? '#1e3fd1' : 'transparent', color: adminTab === 'drops' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>Drops</button>
           <button onClick={() => setAdminTab('events')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'events' ? '#1e3fd1' : 'transparent', color: adminTab === 'events' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>Events</button>
           <button onClick={() => setAdminTab('reels')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'reels' ? '#1e3fd1' : 'transparent', color: adminTab === 'reels' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>🎬 Reels</button>
+          <button onClick={() => setAdminTab('stories')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'stories' ? '#1e3fd1' : 'transparent', color: adminTab === 'stories' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>✨ Stories</button>
           <div style={{ width: '1px', height: '24px', background: '#e2e8f0', margin: '0 4px' }}></div>
-          <button onClick={adminTab === 'reviews' ? fetchReviews : adminTab === 'insiders' ? fetchInsiders : adminTab === 'news' ? fetchNews : adminTab === 'vip' ? fetchVipRequests : adminTab === 'drops' ? fetchAdminDrops : adminTab === 'events' ? fetchAdminEvents : adminTab === 'reels' ? fetchAdminReels : fetchUsers} style={{ padding: '8px 12px', borderRadius: '10px', background: '#f1f5f9', border: '1px solid #e2e8f0', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155' }}>↻ Refresh</button>
+          <button onClick={adminTab === 'reviews' ? fetchReviews : adminTab === 'insiders' ? fetchInsiders : adminTab === 'news' ? fetchNews : adminTab === 'vip' ? fetchVipRequests : adminTab === 'drops' ? fetchAdminDrops : adminTab === 'events' ? fetchAdminEvents : adminTab === 'reels' ? fetchAdminReels : adminTab === 'stories' ? fetchAdminStories : fetchUsers} style={{ padding: '8px 12px', borderRadius: '10px', background: '#f1f5f9', border: '1px solid #e2e8f0', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155' }}>↻ Refresh</button>
           <button onClick={() => { window.location.href = '/' }} style={{ padding: '8px 12px', borderRadius: '10px', background: '#f1f5f9', border: '1px solid #e2e8f0', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155' }}>← Site</button>
           <button onClick={handleLogout} style={{ padding: '8px 12px', borderRadius: '10px', background: '#fee2e2', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#dc2626' }}>Logout</button>
         </div>
@@ -1663,6 +1815,149 @@ function AdminDashboard({ onReelsUpdated }) {
               </div>
             )}
           </>
+        ) : adminTab === 'stories' ? (
+          <>
+            <div style={{ marginBottom: '18px' }}>
+              <h2 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--ink-strong)', margin: 0 }}>Spotlight Stories</h2>
+              <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>Add new Spotlight story highlights or delete any existing story. Stored securely in MongoDB &amp; cloud/GridFS storage.</p>
+            </div>
+
+            <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0', marginBottom: '28px' }}>
+              <h3 style={{ fontSize: '17px', fontWeight: '800', margin: '0 0 14px', color: 'var(--ink-strong)' }}>✨ Add New Spotlight Story</h3>
+              {storySuccess && (
+                <div style={{ padding: '10px 14px', borderRadius: '10px', background: '#dcfce7', color: '#16a34a', fontSize: '13.5px', fontWeight: '700', marginBottom: '12px' }}>
+                  {storySuccess}
+                </div>
+              )}
+              {storyError && (
+                <div style={{ padding: '10px 14px', borderRadius: '10px', background: '#fee2e2', color: '#dc2626', fontSize: '13.5px', fontWeight: '700', marginBottom: '12px' }}>
+                  ✕ {storyError}
+                </div>
+              )}
+              <form onSubmit={handleCreateStory} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: '10px' }}>
+                  <input
+                    type="text"
+                    placeholder="Story Label (e.g. Drop Alerts) *"
+                    value={storyForm.label}
+                    onChange={e => setStoryForm(f => ({ ...f, label: e.target.value }))}
+                    maxLength={60}
+                    required
+                    style={{ padding: '12px 14px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '14px' }}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Emoji (🔥)"
+                    value={storyForm.emoji}
+                    onChange={e => setStoryForm(f => ({ ...f, emoji: e.target.value }))}
+                    maxLength={8}
+                    style={{ padding: '12px 14px', borderRadius: '12px', border: '1px solid #cbd5e1', fontSize: '14px', textAlign: 'center' }}
+                  />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>Cover Image (optional if using emoji)</label>
+                    <input
+                      id="admin-story-cover-input"
+                      type="file"
+                      accept="image/*"
+                      onChange={e => setStoryCoverFile(e.target.files?.[0] || null)}
+                      style={{ width: '100%', padding: '8px', borderRadius: '10px', border: '1px solid #cbd5e1', boxSizing: 'border-box', fontSize: '13px' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>Story Slides (Photos / Short Videos)</label>
+                    <input
+                      id="admin-story-slides-input"
+                      type="file"
+                      accept="image/*,video/mp4,video/webm,video/quicktime"
+                      multiple
+                      onChange={e => setStorySlideFiles(e.target.files || [])}
+                      style={{ width: '100%', padding: '8px', borderRadius: '10px', border: '1px solid #cbd5e1', boxSizing: 'border-box', fontSize: '13px' }}
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={storySubmitting}
+                  style={{ padding: '12px 20px', borderRadius: '12px', background: '#1e3fd1', color: '#fff', fontWeight: '800', fontSize: '14.5px', border: 'none', cursor: storySubmitting ? 'not-allowed' : 'pointer', opacity: storySubmitting ? 0.65 : 1 }}
+                >
+                  {storySubmitting ? 'Publishing Story...' : 'Publish Spotlight Story'}
+                </button>
+              </form>
+            </div>
+
+            <h3 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)', marginBottom: '14px' }}>
+              Active Stories ({adminStories.length})
+            </h3>
+            {loadingStories ? (
+              <p style={{ color: '#64748b' }}>Loading stories...</p>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '14px' }}>
+                {adminStories.map(st => {
+                  const coverSrc = resolveStoryMedia(st.cover)
+                  const slideCount = Array.isArray(st.stories) ? st.stories.length : 0
+                  return (
+                    <div key={st.id} style={{ background: 'var(--bg-card)', borderRadius: '16px', padding: '16px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: '#0f172a', border: '2px solid #3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
+                          {coverSrc ? (
+                            <img src={coverSrc} alt={st.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                          ) : (
+                            <span style={{ fontSize: '24px' }}>{st.emoji || '✨'}</span>
+                          )}
+                        </div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontWeight: '800', fontSize: '15px', color: 'var(--ink-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{st.label}</div>
+                          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{slideCount} slide{slideCount === 1 ? '' : 's'}</div>
+                        </div>
+                      </div>
+
+                      {slideCount > 0 && (
+                        <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
+                          {st.stories.slice(0, 5).map((sl, i) => {
+                            const url = resolveStoryMedia(sl)
+                            return (
+                              <div key={i} style={{ width: '44px', height: '64px', borderRadius: '8px', overflow: 'hidden', background: '#0f172a', flexShrink: 0, border: '1px solid #cbd5e1' }}>
+                                {isVideoMedia(url) ? (
+                                  <video src={url} muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                ) : (
+                                  <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
+                        <label style={{ flex: 1, textAlign: 'center', padding: '8px', borderRadius: '10px', background: '#eff6ff', color: '#1d4ed8', fontWeight: '700', fontSize: '12.5px', cursor: 'pointer', border: '1px solid #bfdbfe' }}>
+                          + Add Slides
+                          <input
+                            type="file"
+                            accept="image/*,video/mp4,video/webm,video/quicktime"
+                            multiple
+                            style={{ display: 'none' }}
+                            onChange={e => {
+                              if (e.target.files?.length) handleAddStorySlides(st.id, e.target.files)
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteStory(st.id)}
+                          style={{ padding: '8px 12px', borderRadius: '10px', background: '#fee2e2', color: '#dc2626', fontWeight: '700', fontSize: '12.5px', border: 'none', cursor: 'pointer' }}
+                        >
+                          🗑️ Delete
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+                {adminStories.length === 0 && <p style={{ color: '#64748b' }}>No active stories. Add one above!</p>}
+              </div>
+            )}
+          </>
         ) : null}
       </div>
     </div>
@@ -2143,8 +2438,109 @@ function ColorfulReviewsDeck({ reviews = [], onSelectReview, onLikeToggle, liked
 
 
 function App() {
-  // ─── Routing ─────────────────────────────────────────────────────────
+  // ─── Routing & Swipe Section Navigation ──────────────────────────────────
   const [currentPath, setCurrentPath] = useState(window.location.pathname)
+  const [navTransitionDir, setNavTransitionDir] = useState('fade') // 'forward' | 'backward' | 'fade'
+  const currentPathRef = useRef(currentPath)
+  currentPathRef.current = currentPath
+  const swipeBlockRef = useRef(false)
+  const swipeStartRef = useRef(null)
+
+  const navigateToTab = (nextPath, { smoothTop = false } = {}) => {
+    const TAB_ORDER = ['/', '/reels', '/explore', '/hub', '/profile']
+    const prevIdx = TAB_ORDER.indexOf(currentPathRef.current)
+    const nextIdx = TAB_ORDER.indexOf(nextPath)
+    if (prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
+      setNavTransitionDir(nextIdx > prevIdx ? 'forward' : 'backward')
+    } else {
+      setNavTransitionDir('fade')
+    }
+    if (currentPathRef.current !== nextPath) {
+      window.history.pushState({}, '', nextPath)
+      setCurrentPath(nextPath)
+    }
+    window.scrollTo({ top: 0, behavior: smoothTop ? 'smooth' : 'auto' })
+  }
+
+  const pageTransitionClass =
+    navTransitionDir === 'forward'
+      ? 'page-enter-forward'
+      : navTransitionDir === 'backward'
+        ? 'page-enter-backward'
+        : 'page-enter-fade'
+
+  useEffect(() => {
+    const SWIPE_TABS = ['/', '/reels', '/explore', '/hub', '/profile']
+
+    const isHorizontallyScrollable = (target) => {
+      let node = target
+      while (node && node !== document.body && node !== document.documentElement) {
+        if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.tagName === 'SELECT') {
+          return true
+        }
+        if (node.dataset && node.dataset.noTabSwipe) {
+          return true
+        }
+        const style = window.getComputedStyle(node)
+        const ox = style.overflowX
+        if ((ox === 'auto' || ox === 'scroll') && node.scrollWidth > node.clientWidth + 6) {
+          return true
+        }
+        node = node.parentElement
+      }
+      return false
+    }
+
+    const onTouchStart = (e) => {
+      if (swipeBlockRef.current || e.touches.length !== 1) {
+        swipeStartRef.current = null
+        return
+      }
+      if (isHorizontallyScrollable(e.target)) {
+        swipeStartRef.current = null
+        return
+      }
+      swipeStartRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+        t: Date.now()
+      }
+    }
+
+    const onTouchEnd = (e) => {
+      const start = swipeStartRef.current
+      swipeStartRef.current = null
+      if (!start || swipeBlockRef.current || e.changedTouches.length !== 1) return
+
+      const idx = SWIPE_TABS.indexOf(currentPathRef.current)
+      if (idx === -1) return
+
+      const dx = e.changedTouches[0].clientX - start.x
+      const dy = e.changedTouches[0].clientY - start.y
+      const dt = Date.now() - start.t
+
+      if (dt > 700 || Math.abs(dx) < 62 || Math.abs(dx) < Math.abs(dy) * 1.4) {
+        return
+      }
+
+      // Swipe left (dx < 0) -> next tab; Swipe right (dx > 0) -> previous tab
+      const nextIdx = dx < 0 ? idx + 1 : idx - 1
+      if (nextIdx < 0 || nextIdx >= SWIPE_TABS.length) return
+
+      setNavTransitionDir(dx < 0 ? 'forward' : 'backward')
+      const nextPath = SWIPE_TABS[nextIdx]
+      window.history.pushState({}, '', nextPath)
+      setCurrentPath(nextPath)
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchend', onTouchEnd, { passive: true })
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchend', onTouchEnd)
+    }
+  }, [])
   const [notifications, setNotifications] = useState([])
   const [showNotifDropdown, setShowNotifDropdown] = useState(false)
   const [hasUnread, setHasUnread] = useState(false)
@@ -2236,7 +2632,31 @@ function App() {
       .then(res => res.json())
       .then(data => setLiveEvents(Array.isArray(data) ? data : []))
       .catch(console.error)
+
+    fetch(`${API_URL || ''}/api/stories`, { cache: 'no-store' })
+      .then(res => res.json())
+      .then(data => {
+        if (data && (data.seeded || (Array.isArray(data.stories) && data.stories.length > 0))) {
+          setSpotlightStories(data.stories || [])
+        }
+      })
+      .catch(console.error)
   }, [currentPath])
+
+  useEffect(() => {
+    const refreshStories = () => {
+      fetch(`${API_URL || ''}/api/stories`, { cache: 'no-store' })
+        .then(res => res.json())
+        .then(data => {
+          if (data && (data.seeded || Array.isArray(data.stories))) {
+            setSpotlightStories(data.stories || [])
+          }
+        })
+        .catch(console.error)
+    }
+    window.addEventListener('caseily_stories_updated', refreshStories)
+    return () => window.removeEventListener('caseily_stories_updated', refreshStories)
+  }, [])
 
   useEffect(() => {
     if (currentPath.startsWith('/insider-room/')) {
@@ -2443,6 +2863,7 @@ function App() {
   const [exploreMenuOpen, setExploreMenuOpen] = useState(false)
   const exploreRef = useRef(null)
   const [activeStoryHighlight, setActiveStoryHighlight] = useState(null)
+  const [spotlightStories, setSpotlightStories] = useState(HIGHLIGHTS)
   const [activeReelNum, setActiveReelNum] = useState(null)
   const [likedPosts, setLikedPosts] = useState(new Set())
   const [selectedReview, setSelectedReview] = useState(null)
@@ -2451,6 +2872,7 @@ function App() {
   const [siteSearchQuery, setSiteSearchQuery] = useState('')
   const [siteSearchFocused, setSiteSearchFocused] = useState(false)
   const siteSearchRef = useRef(null)
+  swipeBlockRef.current = Boolean(activeStoryHighlight || showAuthModal || showResaleModal || activeProfileSheet || siteSearchFocused || showNotifDropdown)
 
   useEffect(() => {
     function handleClickOutside(e) {
@@ -2469,7 +2891,7 @@ function App() {
     { id: 'spotlight', title: 'Spotlight Stories', desc: 'Customer photos, products, and brand stories', icon: '✨', action: () => scrollTo('highlights'), keywords: ['spotlight', 'stories', 'highlights', 'story'] },
     { id: 'reels', title: 'Caseily Reels & Drops', desc: 'Watch durability drop tests and showcases', icon: '🎬', path: '/reels', keywords: ['reels', 'shorts', 'video', 'drops', 'reel', 'watch'] },
     { id: 'cases', title: 'Shop Phone Cases', desc: 'Browse all cases on our WhatsApp Catalog', icon: '📱', url: 'https://wa.me/c/919167788773', keywords: ['case', 'cases', 'silicon', 'cover', 'phone', 'iphone', 'magsafe', 'shop', 'buy', 'models'] },
-    { id: 'news', title: 'Techblogs & News', desc: 'Smartphone news, leaks and styling guides', icon: '📰', action: () => scrollTo('blog'), keywords: ['blog', 'news', 'tech', 'article', 'leaks'] },
+    { id: 'news', title: 'Techblogs & News', desc: 'Smartphone news, leaks and styling guides', icon: '📰', path: '/news', keywords: ['blog', 'news', 'tech', 'article', 'leaks'] },
     { id: 'creators', title: 'Creators Club', desc: 'Creator design challenges and rewards', icon: '👑', path: '/creators-club', keywords: ['creator', 'creators', 'club', 'design', 'influencer'] },
     { id: 'loyalty', title: 'Loyalty Points', desc: 'Check coin balance and redeem rewards', icon: '🪙', path: '/loyalty-points', keywords: ['loyalty', 'points', 'reward', 'coins', 'cashback'] },
     { id: 'bulk', title: 'Bulk Order / Corporate', desc: 'Custom branding and wholesale gifting', icon: '🏢', path: '/bulk-order', keywords: ['bulk', 'corporate', 'wholesale', 'b2b', 'gift', 'gifting'] },
@@ -4323,9 +4745,9 @@ function App() {
 
   if (currentPath === '/reels') {
     return (
-      <Suspense fallback={<div style={{ padding: '40px', textAlign: 'center', color: '#fff' }}>Loading Reels...</div>}>
-        <ReelsPage allReels={computedAllReels} onClose={() => { window.history.pushState({}, '', '/'); setCurrentPath('/'); window.scrollTo(0, 0); }} API_URL={API_URL} />
-      </Suspense>
+      <div key="reels-view" className={pageTransitionClass} style={{ minHeight: '100vh', background: '#000' }}>
+        <ReelsPage allReels={computedAllReels} onClose={() => navigateToTab('/')} API_URL={API_URL} />
+      </div>
     )
   }
 
@@ -4908,12 +5330,12 @@ function App() {
       {DIWALI_THEME && <DiwaliHeaderDecoration />}
 
       {currentPath === '/explore' ? (
-        <div className="explore-page-enter" style={{ minHeight: '100vh', background: 'var(--bg-default)', position: 'relative', zIndex: 1 }}>
+        <div key="explore-view" className={pageTransitionClass} style={{ minHeight: '100vh', background: 'var(--bg-default)', position: 'relative', zIndex: 1 }}>
           {/* Explore Top Header matching reference */}
           <header
             style={{
               background: 'radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.34), transparent 55%), radial-gradient(circle at 82% 30%, rgba(16, 185, 129, 0.2), transparent 50%), linear-gradient(165deg, #0b1120 0%, #172554 55%, #1e3a8a 100%)',
-              paddingBottom: '34px',
+              paddingBottom: '38px',
               color: '#ffffff',
               position: 'relative',
               overflow: 'hidden'
@@ -4964,7 +5386,7 @@ function App() {
             style={{
               borderTopLeftRadius: '28px',
               borderTopRightRadius: '28px',
-              marginTop: '-22px',
+              marginTop: '-14px',
               padding: '18px 16px 115px',
               minHeight: 'calc(100vh - 120px)',
               position: 'relative',
@@ -5346,12 +5768,12 @@ function App() {
           </div>
         </div>
       ) : currentPath === '/hub' ? (
-        <div className="explore-page-enter" style={{ minHeight: '100vh', background: 'var(--bg-default)', position: 'relative', zIndex: 1 }}>
+        <div key="hub-view" className={pageTransitionClass} style={{ minHeight: '100vh', background: 'var(--bg-default)', position: 'relative', zIndex: 1 }}>
           {/* Hub Header */}
           <header
             style={{
               background: 'radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.34), transparent 55%), radial-gradient(circle at 82% 30%, rgba(99, 102, 241, 0.24), transparent 50%), linear-gradient(165deg, #0b1120 0%, #172554 55%, #1e3a8a 100%)',
-              paddingBottom: '34px',
+              paddingBottom: '38px',
               color: '#ffffff',
               position: 'relative',
               overflow: 'hidden'
@@ -5400,7 +5822,7 @@ function App() {
             style={{
               borderTopLeftRadius: '28px',
               borderTopRightRadius: '28px',
-              marginTop: '-22px',
+              marginTop: '-14px',
               padding: '18px 16px 115px',
               minHeight: 'calc(100vh - 120px)',
               position: 'relative',
@@ -5436,9 +5858,9 @@ function App() {
                   <button
                     className="quick-link-btn"
                     onClick={() => {
-                      window.history.pushState({}, '', '/');
-                      setCurrentPath('/');
-                      setTimeout(() => scrollTo('blog'), 90);
+                      window.history.pushState({}, '', '/news');
+                      setCurrentPath('/news');
+                      window.scrollTo(0, 0);
                     }}
                   >
                     <img src="/assets/icons/techblogs-news.svg" alt="Techblogs & News" className="quick-link-icon" />
@@ -5500,7 +5922,7 @@ function App() {
         (() => {
           if (!currentUser) {
             return (
-              <div className="explore-page-enter" style={{ minHeight: '100vh', background: 'var(--bg-default)', padding: '60px 20px 120px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div key="profile-guest-view" className={pageTransitionClass} style={{ minHeight: '100vh', background: 'var(--bg-default)', padding: '60px 20px 120px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <div className="apple-glass-card" style={{ maxWidth: '380px', width: '100%', borderRadius: '24px', padding: '28px 22px', textAlign: 'center' }}>
                   <div style={{ fontSize: '36px', marginBottom: '10px' }}>👤</div>
                   <h2 style={{ margin: '0 0 6px', fontSize: '20px', fontWeight: '900', color: 'var(--ink-strong)' }}>Sign in to view Profile</h2>
@@ -5540,7 +5962,7 @@ function App() {
           };
 
           return (
-            <div className="explore-page-enter" style={{ minHeight: '100vh', background: 'var(--bg-default)', position: 'relative', zIndex: 1, paddingBottom: '115px' }}>
+            <div key="profile-user-view" className={pageTransitionClass} style={{ minHeight: '100vh', background: 'var(--bg-default)', position: 'relative', zIndex: 1, paddingBottom: '115px' }}>
               {/* Top Royal-Blue Brand Header */}
               <header
                 style={{
@@ -6077,14 +6499,14 @@ function App() {
         })()
       ) : (
       <>
-      <div id="track" style={{ backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
+      <div id="track" key="home-view" className={pageTransitionClass} style={{ backgroundColor: 'transparent', position: 'relative', zIndex: 1 }}>
         {/* ─── UNIFIED APPLE-GLASS DARK TOP HEADER + SEARCH + SPOTLIGHT ─── */}
         <header
           style={{
             background: 'radial-gradient(circle at 18% 15%, rgba(59, 130, 246, 0.36), transparent 55%), radial-gradient(circle at 85% 25%, rgba(99, 102, 241, 0.28), transparent 50%), linear-gradient(165deg, #0b1120 0%, #172554 55%, #1e3a8a 100%)',
-            padding: '10px 0 26px',
+            padding: '10px 0 38px',
             position: 'relative',
-            zIndex: (showNotifDropdown || siteSearchFocused || shortcutMenuOpen) ? 80 : 10,
+            zIndex: (showNotifDropdown || siteSearchFocused) ? 80 : 10,
             color: '#ffffff'
           }}
         >
@@ -6318,18 +6740,21 @@ function App() {
                 )}
               </div>
 
-              {/* Theme Toggle + Circular Profile Icon (Right) */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, position: 'relative' }} ref={shortcutRef}>
+              {/* Theme Toggle (Right) */}
+              <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, position: 'relative' }}>
                 <button
                   type="button"
                   onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')}
                   aria-label="Toggle theme"
                   title="Toggle Theme"
                   style={{
-                    background: 'none',
-                    border: 'none',
+                    background: 'rgba(255, 255, 255, 0.12)',
+                    border: '1px solid rgba(255, 255, 255, 0.2)',
+                    borderRadius: '50%',
+                    width: '34px',
+                    height: '34px',
                     cursor: 'pointer',
-                    padding: '4px',
+                    padding: 0,
                     color: '#ffffff',
                     display: 'flex',
                     alignItems: 'center',
@@ -6337,11 +6762,11 @@ function App() {
                   }}
                 >
                   {theme === 'light' ? (
-                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
                     </svg>
                   ) : (
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FDE047" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FDE047" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                       <circle cx="12" cy="12" r="5"></circle>
                       <line x1="12" y1="1" x2="12" y2="3"></line>
                       <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -6354,160 +6779,28 @@ function App() {
                     </svg>
                   )}
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShortcutMenuOpen(o => !o)}
-                  aria-label="Profile and menu"
-                  title="Profile & Options"
-                  style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '50%',
-                    border: '2px solid rgba(255, 255, 255, 0.92)',
-                    background: shortcutMenuOpen ? 'rgba(255, 255, 255, 0.25)' : 'rgba(255, 255, 255, 0.12)',
-                    cursor: 'pointer',
-                    padding: 0,
-                    color: '#ffffff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    transition: 'background 0.15s ease'
-                  }}
-                >
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                  </svg>
-                </button>
-
-                {/* Unified Profile Dropdown Menu */}
-                {shortcutMenuOpen && (
-                  <div style={{
-                    position: 'absolute',
-                    right: 0,
-                    top: '44px',
-                    backgroundColor: 'var(--bg-card)',
-                    borderRadius: '16px',
-                    boxShadow: '0 12px 32px rgba(0,0,0,0.28)',
-                    padding: '8px',
-                    width: '195px',
-                    zIndex: 99999,
-                    border: '1px solid var(--border)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    animation: 'slideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
-                  }}>
-                    {currentUser ? (
-                      <div style={{ padding: '8px 12px 10px', borderBottom: '1px solid var(--border)', marginBottom: '4px' }}>
-                        <div style={{ fontSize: '11px', color: 'var(--ink-faint)', textTransform: 'uppercase', fontWeight: '800', letterSpacing: '0.4px' }}>Signed in as</div>
-                        <div style={{ fontSize: '13.5px', fontWeight: '800', color: 'var(--ink-strong)', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {currentUser.name || currentUser.phone || 'Caseily Member'}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => { setShortcutMenuOpen(false); setCurrentUser(null); }}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            padding: '6px 0 0 0',
-                            fontSize: '12px',
-                            color: '#ef4444',
-                            cursor: 'pointer',
-                            fontWeight: '700',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
-                        >
-                          Log out
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => { setShortcutMenuOpen(false); setAuthMode('login'); setShowAuthModal(true); }}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          padding: '10px 12px',
-                          textAlign: 'left',
-                          fontSize: '14px',
-                          fontWeight: '700',
-                          cursor: 'pointer',
-                          borderRadius: '8px',
-                          color: '#1e5fd1',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px'
-                        }}
-                        onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                        onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                      >
-                        <span>👤</span> Log In / Sign Up
-                      </button>
-                    )}
-
-                    <div style={{ height: '1px', backgroundColor: 'var(--border)', margin: '4px 0' }} />
-
-                    <button
-                      type="button"
-                      onClick={() => { setShortcutMenuOpen(false); translateToHindi(); }}
-                      style={{ background: 'none', border: 'none', padding: '10px 12px', textAlign: 'left', fontSize: '14px', fontWeight: '600', cursor: 'pointer', borderRadius: '8px', color: 'var(--ink-strong)', display: 'flex', alignItems: 'center', gap: '8px' }}
-                      onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                      onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                    >
-                      <span>🌐</span> Change lang
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setShortcutMenuOpen(false); scrollTo('what-we-provide'); }}
-                      style={{ background: 'none', border: 'none', padding: '10px 12px', textAlign: 'left', fontSize: '14px', fontWeight: '600', cursor: 'pointer', borderRadius: '8px', color: 'var(--ink-strong)', display: 'flex', alignItems: 'center', gap: '8px' }}
-                      onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                      onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                    >
-                      <span>ℹ️</span> About us
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setShortcutMenuOpen(false); scrollTo('faq'); }}
-                      style={{ background: 'none', border: 'none', padding: '10px 12px', textAlign: 'left', fontSize: '14px', fontWeight: '600', cursor: 'pointer', borderRadius: '8px', color: 'var(--ink-strong)', display: 'flex', alignItems: 'center', gap: '8px' }}
-                      onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                      onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                    >
-                      <span>❓</span> FAQ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setShortcutMenuOpen(false); window.open('https://twitter.com/caseily', '_blank'); }}
-                      style={{ background: 'none', border: 'none', padding: '10px 12px', textAlign: 'left', fontSize: '14px', fontWeight: '600', cursor: 'pointer', borderRadius: '8px', color: 'var(--ink-strong)', display: 'flex', alignItems: 'center', gap: '8px' }}
-                      onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--bg-secondary)'}
-                      onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
-                    >
-                      <span>🐦</span> Follow us
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
 
             {/* Row 3: Spotlight Story Circles Inside Top Hero Header */}
-            <section id="highlights" style={{ padding: '2px 0 0', margin: 0 }}>
-              <div className="highlights-scroll" style={{ gap: '12px', padding: '2px 2px 4px', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', touchAction: 'pan-x' }}>
+            <section id="highlights" style={{ padding: '4px 0 8px', margin: 0 }}>
+              <div className="highlights-scroll" style={{ gap: '12px', padding: '2px 2px 6px', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', touchAction: 'pan-x' }}>
                 {(() => {
-                  const dynamicHighlights = HIGHLIGHTS.map(h => {
+                  const dynamicHighlights = spotlightStories.map(h => {
                     if (h.id === 'reviews') {
                       const approvedPhotos = approvedReviews.filter(r => r.photo).map(r => r.photo.startsWith('http') ? r.photo : `${API_URL}/uploads/${r.photo}`)
-                      return { ...h, stories: [...h.stories, ...approvedPhotos] }
+                      return { ...h, stories: [...(h.stories || []), ...approvedPhotos] }
                     }
                     return h
                   })
-                  return dynamicHighlights.map((h, idx) => (
+                  return dynamicHighlights.map((h, idx) => {
+                    const resolvedCover = resolveStoryMedia(h.cover)
+                    return (
                     <div
                       key={h.id}
                       className="highlight-item"
                       onClick={() => {
-                        if (h.id === 'happy_customers') {
+                        if (h.id === 'happy_customers' && (!h.stories || h.stories.length === 0)) {
                           window.history.pushState({}, '', '/insiders');
                           setCurrentPath('/insiders');
                           window.scrollTo(0, 0);
@@ -6532,37 +6825,49 @@ function App() {
                       >
                         <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: '#0f172a', padding: '1.5px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                           <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                            {h.emoji ? (
-                              <span style={{ fontSize: '22px' }}>{h.emoji}</span>
+                            {resolvedCover ? (
+                              <img src={resolvedCover} alt={h.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             ) : (
-                              <img src={h.cover} alt={h.label} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              <span style={{ fontSize: '22px' }}>{h.emoji || '✨'}</span>
                             )}
                           </div>
                         </div>
                       </div>
-                      <span className="highlight-label" style={{ fontSize: '10.5px', fontWeight: '700', maxWidth: '60px', color: 'rgba(255, 255, 255, 0.94)', textShadow: '0 1px 3px rgba(0,0,0,0.4)' }}>
+                      <span className="highlight-label" style={{ fontSize: '10.5px', fontWeight: '700', lineHeight: 1.25, maxWidth: '60px', color: 'rgba(255, 255, 255, 0.94)', textShadow: '0 1px 3px rgba(0,0,0,0.4)' }}>
                         {h.label}
                       </span>
                     </div>
-                  ))
+                  )})
                 })()}
               </div>
             </section>
           </div>
         </header>
 
-        {/* ─── CURVED APPLE-GLASS CONTENT SHEET RISING OVER TOP HEADER ─── */}
+        {/* ─── CURVED APPLE-GLASS CONTENT SHEET BELOW SPOTLIGHT (NO OVERLAP) ─── */}
         <div
           className="apple-glass-sheet"
           style={{
             borderTopLeftRadius: '26px',
             borderTopRightRadius: '26px',
-            marginTop: '-18px',
-            paddingTop: '14px',
+            marginTop: '-12px',
+            paddingTop: '10px',
+            paddingBottom: '26px',
             position: 'relative',
             zIndex: 20
           }}
         >
+        {/* Subtle Apple-Glass Drag Handle Cue */}
+        <div
+          aria-hidden="true"
+          style={{
+            width: '36px',
+            height: '4px',
+            borderRadius: '999px',
+            background: theme === 'dark' ? 'rgba(255, 255, 255, 0.22)' : 'rgba(15, 23, 42, 0.14)',
+            margin: '0 auto 12px'
+          }}
+        />
         {/* ─── CREATE POST COMPOSER (Top of Curved Sheet matching reference layout) ─── */}
         <section id="create-post" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 14px', padding: '0 16px', boxSizing: 'border-box' }}>
           <div
@@ -6834,27 +7139,34 @@ function App() {
           </div>
         </section>
 
-        {/* ─── COMMUNITY WALL FEED (Shows 2 posts & up to 2 comments preview) ─── */}
-        <section id="community-wall" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 16px', padding: '0 16px', boxSizing: 'border-box' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', padding: '0 2px' }}>
-            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.4px' }}>
-              Community Wall
-            </h2>
-            <button
-              type="button"
-              onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }}
-              style={{ background: 'none', border: 'none', color: '#1e5fd1', fontSize: '12px', fontWeight: '700', cursor: 'pointer', padding: 0 }}
-            >
-              View Insider Feed →
-            </button>
+        {/* ─── COMMUNITY WALL FEED (All posts shown in a single continuous scroll) ─── */}
+        <section id="community-wall" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 12px', padding: '0 16px', boxSizing: 'border-box' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', padding: '0 2px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h2 style={{ margin: 0, fontSize: '18.5px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.4px' }}>
+                Community Wall
+              </h2>
+              {insidersPosts.length > 0 && (
+                <span style={{
+                  fontSize: '11px',
+                  fontWeight: '800',
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  background: theme === 'dark' ? 'rgba(59, 130, 246, 0.22)' : 'rgba(30, 95, 209, 0.1)',
+                  color: theme === 'dark' ? '#93c5fd' : '#1e5fd1'
+                }}>
+                  {insidersPosts.length}
+                </span>
+              )}
+            </div>
           </div>
 
           {insidersPosts.length === 0 ? (
             <div
               className="apple-glass-card"
               style={{
-                borderRadius: '18px',
-                padding: '22px 16px',
+                borderRadius: '20px',
+                padding: '24px 16px',
                 textAlign: 'center',
                 color: 'var(--ink-muted)',
                 fontSize: '13.5px'
@@ -6863,8 +7175,8 @@ function App() {
               No community posts yet — share what's on your mind above! ✨
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {(showAllWallPosts ? insidersPosts : insidersPosts.slice(0, 2)).map(post => {
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {insidersPosts.map((post, postIdx) => {
                 const displayAuthor = post.author === 'Admin' ? 'CASEILYplus+' : (post.author || 'Caseily Member')
                 const isLiked = likedWallPosts.has(post.id)
                 const commentsList = post.comments || []
@@ -6873,10 +7185,11 @@ function App() {
                 return (
                   <article
                     key={post.id}
-                    className="apple-glass-card"
+                    className="apple-glass-card home-post-card"
                     style={{
-                      borderRadius: '18px',
-                      padding: '14px'
+                      borderRadius: '20px',
+                      padding: '15px',
+                      animationDelay: `${Math.min(postIdx * 0.04, 0.28)}s`
                     }}
                   >
                     {/* Post Author Header */}
@@ -6975,7 +7288,7 @@ function App() {
                       </div>
                     )}
 
-                    {/* Images Grid (Matches 1 or multi-photo strip in reference) */}
+                    {/* Images Grid (Shows full uncropped images) */}
                     {post.images && post.images.length > 0 && (
                       <div style={{
                         display: 'grid',
@@ -6989,15 +7302,23 @@ function App() {
                             style={{
                               borderRadius: '12px',
                               overflow: 'hidden',
-                              aspectRatio: post.images.length === 1 ? '16/10' : '1/1',
                               backgroundColor: 'var(--bg-secondary)',
-                              border: '1px solid var(--border)'
+                              border: '1px solid var(--border)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
                             }}
                           >
                             <img
                               src={img.startsWith('http') ? img : `${API_URL}/uploads/${img}`}
                               alt="Community upload"
-                              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                              style={{
+                                width: '100%',
+                                height: post.images.length === 1 ? 'auto' : '160px',
+                                maxHeight: post.images.length === 1 ? '72vh' : '160px',
+                                objectFit: 'contain',
+                                display: 'block'
+                              }}
                             />
                           </div>
                         ))}
@@ -7185,109 +7506,8 @@ function App() {
                   </article>
                 )
               })}
-
-              {insidersPosts.length > 2 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllWallPosts(s => !s)}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    borderRadius: '14px',
-                    backgroundColor: 'var(--bg-card)',
-                    border: '1px solid var(--border)',
-                    color: '#1e5fd1',
-                    fontSize: '13.5px',
-                    fontWeight: '700',
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)'
-                  }}
-                >
-                  {showAllWallPosts ? 'Show fewer posts ↑' : `Show all ${insidersPosts.length} posts ↓`}
-                </button>
-              )}
             </div>
           )}
-        </section>
-
-        {/* ═══════════════════════════════════════════════════════════════
-           TRENDING REELS / SHORTS
-           ═══════════════════════════════════════════════════════════════ */}
-        <section id="trending-reels" style={{ padding: '0 16px 16px', maxWidth: '460px', margin: '0 auto', boxSizing: 'border-box', width: '100%' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '10px' }}>
-            <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '3px 9px', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', fontSize: '10px', fontWeight: '800', letterSpacing: '0.5px', marginBottom: '3px' }}>
-                <span>🔥</span> CASEILY REELS
-              </div>
-              <h2 style={{ fontSize: '18px', fontWeight: '900', color: 'var(--ink-strong)', margin: 0, letterSpacing: '-0.4px' }}>
-                Shorts & Drops
-              </h2>
-            </div>
-            <button 
-              onClick={() => { window.history.pushState({}, '', '/reels'); setCurrentPath('/reels'); window.scrollTo(0, 0); }}
-              style={{ background: 'none', border: 'none', color: '#1e3fd1', fontWeight: '700', fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: '2px 0', whiteSpace: 'nowrap' }}
-            >
-              Watch all <span>&rarr;</span>
-            </button>
-          </div>
-
-          {/* Reels Horizontal Scroll Container */}
-          <div style={{ display: 'grid', gridAutoFlow: 'column', gridAutoColumns: 'minmax(122px, 134px)', gap: '10px', overflowX: 'auto', paddingBottom: '6px', scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
-            {computedAllReels.slice(0, 8).map((reel, idx) => (
-              <div
-                key={reel.id || idx}
-                onClick={() => {
-                  window.history.pushState({}, '', '/reels');
-                  setCurrentPath('/reels');
-                  window.scrollTo(0, 0);
-                }}
-                style={{
-                  position: 'relative',
-                  aspectRatio: '9/16',
-                  borderRadius: '16px',
-                  overflow: 'hidden',
-                  background: '#0b1120',
-                  cursor: 'pointer',
-                  scrollSnapAlign: 'start',
-                  boxShadow: '0 8px 20px rgba(0,0,0,0.12)',
-                  transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.transform = 'translateY(-3px)'
-                  const v = e.currentTarget.querySelector('video')
-                  if (v) v.play().catch(() => {})
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.transform = 'translateY(0)'
-                  const v = e.currentTarget.querySelector('video')
-                  if (v) { v.pause(); v.currentTime = 0; }
-                }}
-              >
-                <video
-                  src={reel.videoSrc}
-                  poster={reel.thumbnailUrl}
-                  muted
-                  loop
-                  playsInline
-                  preload="metadata"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-                {/* Play Badge */}
-                <div style={{ position: 'absolute', top: '8px', right: '8px', width: '28px', height: '28px', borderRadius: '50%', background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                </div>
-                {/* Overlay Gradient & Caption */}
-                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.2) 50%, transparent 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '10px', pointerEvents: 'none' }}>
-                  <div style={{ color: '#fff', fontSize: '12px', fontWeight: '700', lineHeight: 1.3, textShadow: '0 1px 3px rgba(0,0,0,0.7)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                    {reel.text}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px', color: 'rgba(255,255,255,0.85)', fontSize: '11px', fontWeight: '600' }}>
-                    <span>❤️</span> {reel.likes || 180 + idx * 25}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
         </section>
 
         {/* Story Viewer Modal for Spotlight */}
@@ -7299,279 +7519,6 @@ function App() {
         )}
         </div>
       </div>
-
-      {/* ═══════════════════════════════════════════════════════════════
-         CUSTOMER REVIEWS STACK
-         ═══════════════════════════════════════════════════════════════ */}
-      <section id="reviews" className="community-wall-section cursor-pointer">
-        <CommunityWall 
-          title="Customer Reviews"
-          reviews={combinedReviews} 
-          onBackgroundClick={() => {
-            window.history.pushState({}, '', '/reviews');
-            setCurrentPath('/reviews');
-            window.scrollTo(0, 0);
-          }} 
-        />
-      </section>
-
-      {/* ─── RESALE VALUE ESTIMATOR PROMO SECTION (MINIMAL) ─── */}
-      <section id="resell-estimator-section" style={{ padding: '0 20px 16px', maxWidth: '800px', margin: '0 auto', boxSizing: 'border-box', width: '100%' }}>
-        <div 
-          onClick={() => setShowResaleModal(true)}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setShowResaleModal(true); } }}
-          style={{
-            background: 'linear-gradient(135deg, #1e3fd1 0%, #2563eb 100%)',
-            borderRadius: '16px',
-            padding: '12px 16px',
-            color: '#ffffff',
-            cursor: 'pointer',
-            boxShadow: '0 6px 20px rgba(30, 63, 209, 0.18)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            width: '100%',
-            boxSizing: 'border-box',
-            transition: 'transform 0.15s ease, box-shadow 0.15s ease'
-          }}
-          onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 10px 28px rgba(30, 63, 209, 0.24)'; }}
-          onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(30, 63, 209, 0.18)'; }}
-        >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', flex: 1, minWidth: 0 }}>
-            <span style={{ fontSize: '18px', lineHeight: 1.1, flexShrink: 0, marginTop: '1px' }}>📱</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <h3 style={{
-                fontSize: '13.5px',
-                fontWeight: '800',
-                margin: '0 0 2px 0',
-                lineHeight: 1.25,
-                color: '#ffffff',
-                letterSpacing: '-0.2px'
-              }}>
-                Want to know the resell value price of your phone?
-              </h3>
-              <p style={{
-                fontSize: '11.5px',
-                margin: 0,
-                opacity: 0.9,
-                color: '#eff6ff',
-                lineHeight: 1.25
-              }}>
-                Instant valuation for any phone in INR.
-              </p>
-            </div>
-          </div>
-
-          <div style={{
-            flexShrink: 0,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            background: '#ffffff',
-            color: '#1e3fd1',
-            padding: '8px 12px',
-            borderRadius: '10px',
-            fontWeight: '800',
-            fontSize: '11.5px',
-            whiteSpace: 'nowrap',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-          }}>
-            Check Value →
-          </div>
-        </div>
-      </section>
-
-      {/* ─── DEAL OF THE DAY ─── */}
-      <section id="deal-of-the-day" className="section" style={{ padding: '20px 0 20px', maxWidth: '800px', margin: '0 auto' }}>
-        <div style={{ padding: '0 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <div style={{display: 'flex', alignItems: 'center', gap: '8px', margin: 0}}><span style={{fontSize: '20px'}}>🛍️</span><h2 style={{ fontSize: '20px', fontWeight: '900', margin: 0, background: 'linear-gradient(90deg, #10b981, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Deal of the Day</h2></div>
-          <a href="http://wa.me/c/919167788773" target="_blank" rel="noreferrer" style={{ fontSize: '13px', fontWeight: '600', color: '#1e3fd1', textDecoration: 'none' }}>View all</a>
-        </div>
-        <div style={{ display: 'flex', gap: '12px', overflowX: 'auto', scrollbarWidth: 'none', padding: '0 20px 20px', WebkitOverflowScrolling: 'touch' }}>
-          {[1, 2, 3].map(num => (
-            <div key={num} onClick={() => { setSelectedDeal({num}); window.history.pushState({}, '', '/deal-detail'); setCurrentPath('/deal-detail'); window.scrollTo(0,0); }} style={{
-              flex: '0 0 85%',
-              maxWidth: '320px',
-              backgroundColor: 'var(--bg-secondary)',
-              borderRadius: '16px',
-              padding: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              border: '1px solid #e2e8f0',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-              cursor: 'pointer'
-            }}>
-              <div style={{ flex: 1, paddingRight: '12px' }}>
-                <div style={{ fontWeight: '800', fontSize: '14px', color: 'var(--ink-strong)', marginBottom: '4px' }}>Deal of the Day</div>
-                <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.4, marginBottom: '12px' }}>
-                  Get up to 50% off on our premium cases & accessories. Shop now!
-                </div>
-                <a href="http://wa.me/c/919167788773" onClick={e => e.stopPropagation()} target="_blank" rel="noreferrer" style={{ display: 'inline-block', backgroundColor: '#2563eb', color: '#fff', textDecoration: 'none', padding: '6px 14px', borderRadius: '100px', fontSize: '13px', fontWeight: '600' }}>
-                  Shop Now
-                </a>
-              </div>
-              <div style={{ width: '90px', height: '100px', borderRadius: '12px', overflow: 'hidden', flexShrink: 0 }}>
-                {num === 1 ? (
-                  <video src="/deal_of_the_day/video.mp4" autoPlay muted loop playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                ) : (
-                  <img src={`/deal_of_the_day/img${num}.jpg`} alt="Deal" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ─── OUR HAPPY CUSTOMERS (REMOVED) ─── */}
-
-      {/* ═══════════════════════════════════════════════════════════════
-         SHOP BANNER
-         ═══════════════════════════════════════════════════════════════ */}
-      <section id="shop-banner" style={{ padding: '0 20px', maxWidth: '800px', margin: '30px auto 20px auto' }}>
-        <div onClick={() => { window.history.pushState({}, '', '/shop'); setCurrentPath('/shop'); window.scrollTo(0, 0); }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', padding: '0 8px', cursor: 'pointer' }}>
-          <div style={{display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px'}}><span style={{fontSize: '28px'}}>🛒</span><h2 style={{ margin: 0, fontSize: '28px', fontWeight: '900', background: 'linear-gradient(90deg, #8b5cf6, #d946ef)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.5px' }}>CaseilyPlus+ shop</h2></div>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--ink-strong)' }}><polyline points="9 18 15 12 9 6"></polyline></svg>
-        </div>
-        
-        <div style={{ overflowX: 'auto', display: 'flex', scrollSnapType: 'x mandatory', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', width: '100%' }}>
-          {/* Banner 1 */}
-          <div onClick={() => { window.history.pushState({}, '', '/shop'); setCurrentPath('/shop'); window.scrollTo(0, 0); }} style={{ width: '100%', flex: '0 0 100%', scrollSnapAlign: 'start', padding: '0 4px', boxSizing: 'border-box' }}>
-            <div className="shop-banner-card">
-              <div className="shop-banner-text" style={{ whiteSpace: 'normal', overflowWrap: 'break-word' }}>
-                <h3 style={{ margin: '0 0 12px 0', fontSize: '22px', fontWeight: '900', color: '#000000', lineHeight: 1.2, whiteSpace: 'normal', overflowWrap: 'break-word' }}>Accessorize your device...</h3>
-                <p style={{ margin: 0, fontSize: '16px', fontWeight: '700', color: '#000000', lineHeight: 1.3, whiteSpace: 'normal', overflowWrap: 'break-word' }}>Explore latest Caseily accessories</p>
-              </div>
-              <div className="shop-banner-image" style={{ backgroundColor: '#f1f5f9' }}>
-                <img src="/class_hero.jpg" alt="Accessories" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-              </div>
-            </div>
-          </div>
-
-          {/* Banner 2 */}
-          <div onClick={() => { window.history.pushState({}, '', '/shop'); setCurrentPath('/shop'); window.scrollTo(0, 0); }} style={{ width: '100%', flex: '0 0 100%', scrollSnapAlign: 'start', padding: '0 4px', boxSizing: 'border-box' }}>
-            <div className="shop-banner-card">
-              <div className="shop-banner-text" style={{ whiteSpace: 'normal', overflowWrap: 'break-word' }}>
-                <h3 style={{ margin: '0 0 12px 0', fontSize: '22px', fontWeight: '900', color: '#000000', lineHeight: 1.2, whiteSpace: 'normal', overflowWrap: 'break-word' }}>Elevate your setup</h3>
-                <p style={{ margin: 0, fontSize: '16px', fontWeight: '700', color: '#000000', lineHeight: 1.3, whiteSpace: 'normal', overflowWrap: 'break-word' }}>Simplify Connectivity. Boost Productivity.</p>
-              </div>
-              <div className="shop-banner-image" style={{ backgroundColor: '#e6e6e6' }}>
-                <img src="/banner2_image.png" alt="Accessories" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-         BLOG
-         ═══════════════════════════════════════════════════════════════ */}
-      <section id="blog" style={{ padding: '0 20px', maxWidth: '800px', margin: '20px auto' }}>
-        <div onClick={() => { window.history.pushState({}, '', '/news'); setCurrentPath('/news'); window.scrollTo(0, 0); }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', padding: '0 8px', cursor: 'pointer' }}>
-          <div style={{display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px'}}><span style={{fontSize: '28px'}}>📰</span><h2 style={{ margin: 0, fontSize: '28px', fontWeight: '900', background: 'linear-gradient(90deg, #14b8a6, #3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.5px' }}>News and tips</h2></div>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--ink-strong)' }}><polyline points="9 18 15 12 9 6"></polyline></svg>
-        </div>
-        
-        <div style={{ backgroundColor: 'var(--bg-card)', borderRadius: '32px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)', border: '1px solid #f1f5f9' }}>
-          {publicNews.length > 1 ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '24px' }}>
-              {publicNews.slice(0, 4).map((b) => (
-                <div key={b.id} onClick={() => { setSelectedNews(b); window.history.pushState({}, '', '/news-detail'); setCurrentPath('/news-detail'); window.scrollTo(0, 0); }} style={{ display: 'flex', flexDirection: 'column', cursor: 'pointer' }}>
-                  <div style={{ width: '100%', aspectRatio: '1/1', borderRadius: '16px', overflow: 'hidden', marginBottom: '12px', backgroundColor: b.color }}>
-                    {b.photo && <img src={`${API_URL}/uploads/${b.photo}`} alt="Article cover" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-                  </div>
-                  <span style={{ fontSize: '14px', fontWeight: '800', color: b.color, marginBottom: '4px', textTransform: 'uppercase' }}>{b.category}</span>
-                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '900', color: '#000000', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{b.title}</h3>
-                </div>
-              ))}
-            </div>
-          ) : publicNews.length === 1 ? (
-            <div onClick={() => { setSelectedNews(publicNews[0]); window.history.pushState({}, '', '/news-detail'); setCurrentPath('/news-detail'); window.scrollTo(0, 0); }} style={{ display: 'flex', flexDirection: 'column', cursor: 'pointer' }}>
-              <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: '16px', overflow: 'hidden', marginBottom: '16px', backgroundColor: publicNews[0].color }}>
-                {publicNews[0].photo && <img src={`${API_URL}/uploads/${publicNews[0].photo}`} alt="Article cover" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-              </div>
-              <span style={{ fontSize: '14px', fontWeight: '800', color: publicNews[0].color, marginBottom: '8px', textTransform: 'uppercase' }}>{publicNews[0].category}</span>
-              <h3 style={{ margin: 0, fontSize: '22px', fontWeight: '900', color: '#000000', lineHeight: 1.3 }}>{publicNews[0].title}</h3>
-            </div>
-          ) : null}
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-         CASEILY INSIDERS
-         ═══════════════════════════════════════════════════════════════ */}
-      <section id="insiders-promo" style={{ padding: '0 20px', maxWidth: '800px', margin: '20px auto' }}>
-        <div onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', padding: '0 8px', cursor: 'pointer' }}>
-          <div style={{display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px'}}><span style={{fontSize: '28px'}}>🤝</span><h2 style={{ margin: 0, fontSize: '28px', fontWeight: '900', background: 'linear-gradient(90deg, #f59e0b, #10b981)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.5px' }}>Caseily Insiders</h2></div>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--ink-strong)' }}><polyline points="9 18 15 12 9 6"></polyline></svg>
-        </div>
-        
-        <div onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }} style={{ backgroundColor: 'var(--bg-card)', borderRadius: '32px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)', border: '1px solid #f1f5f9', cursor: 'pointer', display: 'flex', gap: '16px', alignItems: 'center' }}>
-          <div style={{ width: '60px', height: '60px', borderRadius: '50%', background: 'linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 2.1l4 4-4 4"/><path d="M3 12.2v-2a4 4 0 0 1 4-4h12.8M7 21.9l-4-4 4-4"/><path d="M21 11.8v2a4 4 0 0 1-4 4H4.2"/></svg>
-          </div>
-          <div>
-            <h3 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)' }}>Join the exclusive community</h3>
-            <p style={{ margin: 0, fontSize: '14px', color: '#64748b' }}>Vote on new products, get behind the scenes access, and interact with other Caseily fans.</p>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-         SUPPORT & LINKS
-         ═══════════════════════════════════════════════════════════════ */}
-      <section id="support-links" style={{ padding: '0 20px', maxWidth: '800px', margin: '20px auto', textAlign: 'left' }}>
-        <div style={{display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 16px 8px'}}><span style={{fontSize: '28px'}}>🎧</span><h2 style={{ margin: 0, fontSize: '28px', fontWeight: '900', background: 'linear-gradient(90deg, #64748b, #475569)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.5px' }}>Support & Links</h2></div>
-        <div style={{ backgroundColor: 'var(--bg-card)', borderRadius: '32px', padding: '12px 28px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)', border: '1px solid #f1f5f9' }}>
-          <div className="support-list">
-          {[
-            { label: 'Shipping Policies', id: 'shipping', icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></>, content: 'Orders are processed within 1-2 business days. Standard shipping takes 3-5 days. We provide tracking information for all shipments.' },
-            { label: 'Returns & Exchanges', id: 'returns', icon: <><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="14" x2="21" y2="3"></line><polyline points="8 21 3 21 3 16"></polyline><line x1="20" y1="10" x2="3" y2="21"></line></>, content: 'We offer a 30-day return policy for unused items in original packaging. Exchanges are processed immediately upon receipt of the returned item.' },
-            { label: 'Bulk Pricing (B2B)', id: 'b2b', icon: <><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></>, content: 'For orders of 50 units or more, please contact our wholesale team for discounted pricing and priority fulfillment.' },
-            { label: 'Contact Us', id: 'contact', isLink: true, icon: <><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></> }
-          ].map((item) => {
-            const isOpen = openSupportItem === item.id;
-            return (
-            <div key={item.id} className="support-list-item" style={{ borderBottom: '1px solid var(--border)' }}>
-              <div 
-                style={{ 
-                  display: 'flex', alignItems: 'center', justifyContent: 'flex-start', padding: '24px 0', 
-                  cursor: 'pointer', textAlign: 'left', color: 'var(--ink-strong)', fontWeight: '600', 
-                  fontSize: '18px', transition: 'color 0.2s'
-                }}
-                onClick={() => {
-                  if (item.isLink) {
-                    window.open('https://wa.me/919987759591', '_blank');
-                  } else {
-                    setOpenSupportItem(isOpen ? null : item.id);
-                  }
-                }}
-              >
-                <span style={{ marginRight: '16px', display: 'flex', color: 'var(--ink-muted)' }}>
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    {item.icon}
-                  </svg>
-                </span>
-                <span style={{ flex: 1 }}>{item.label}</span>
-                {!item.isLink && (
-                  <span style={{ marginLeft: 'auto', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.3s' }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                  </span>
-                )}
-              </div>
-              {isOpen && item.content && (
-                <div style={{ padding: '0 0 24px 40px', color: 'var(--ink-muted)', lineHeight: '1.6' }}>
-                  {item.content}
-                </div>
-              )}
-            </div>
-          )})}
-          </div>
-        </div>
-      </section>
       </>
       )}
 
@@ -7635,11 +7582,7 @@ function App() {
             onClick={() => {
               setShowAuthModal(false);
               setShortcutMenuOpen(false);
-              if (currentPath !== '/') {
-                window.history.pushState({}, '', '/');
-                setCurrentPath('/');
-              }
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              navigateToTab('/', { smoothTop: true });
               setActiveSection('track');
             }}
             style={{
@@ -7682,11 +7625,7 @@ function App() {
           {/* 2. Reels */}
           <button
             type="button"
-            onClick={() => {
-              window.history.pushState({}, '', '/reels');
-              setCurrentPath('/reels');
-              window.scrollTo(0, 0);
-            }}
+            onClick={() => navigateToTab('/reels')}
             style={{
               flex: 1,
               position: 'relative',
@@ -7734,9 +7673,7 @@ function App() {
             onClick={() => {
               setShowAuthModal(false);
               setShortcutMenuOpen(false);
-              window.history.pushState({}, '', '/explore');
-              setCurrentPath('/explore');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              navigateToTab('/explore', { smoothTop: true });
             }}
             style={{
               flex: 1,
@@ -7782,9 +7719,7 @@ function App() {
             onClick={() => {
               setShowAuthModal(false);
               setShortcutMenuOpen(false);
-              window.history.pushState({}, '', '/hub');
-              setCurrentPath('/hub');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              navigateToTab('/hub', { smoothTop: true });
             }}
             style={{
               flex: 1,
@@ -7834,9 +7769,7 @@ function App() {
                 setShowAuthModal(false);
                 setShortcutMenuOpen(false);
                 setActiveProfileSheet(null);
-                window.history.pushState({}, '', '/profile');
-                setCurrentPath('/profile');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                navigateToTab('/profile', { smoothTop: true });
               } else {
                 setAuthMode('login');
                 setShowAuthModal(true);
@@ -7866,11 +7799,38 @@ function App() {
               transform: activeNavIdx === 4 ? 'scale(1.06)' : 'scale(1)',
               transition: 'color 0.24s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)'
             }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="9.5"></circle>
-                <circle cx="12" cy="9.2" r="3"></circle>
-                <path d="M6.8 19.2c1.2-2.2 3.1-3.2 5.2-3.2s4 1 5.2 3.2"></path>
-              </svg>
+              {currentUser ? (
+                <div
+                  aria-label={currentUser.name || 'User profile'}
+                  style={{
+                    width: '22px',
+                    height: '22px',
+                    borderRadius: '50%',
+                    background: activeNavIdx === 4
+                      ? 'rgba(255, 255, 255, 0.22)'
+                      : 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+                    border: activeNavIdx === 4
+                      ? '1.6px solid rgba(255, 255, 255, 0.95)'
+                      : '1.5px solid rgba(255, 255, 255, 0.85)',
+                    color: '#ffffff',
+                    fontSize: '11px',
+                    fontWeight: '800',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    lineHeight: 1,
+                    boxShadow: activeNavIdx === 4 ? 'none' : '0 2px 6px rgba(37, 99, 235, 0.28)'
+                  }}
+                >
+                  {(currentUser.name || currentUser.phone || 'U').trim().charAt(0).toUpperCase()}
+                </div>
+              ) : (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9.5"></circle>
+                  <circle cx="12" cy="9.2" r="3"></circle>
+                  <path d="M6.8 19.2c1.2-2.2 3.1-3.2 5.2-3.2s4 1 5.2 3.2"></path>
+                </svg>
+              )}
             </div>
             <span style={{
               fontSize: '10.5px',
@@ -7909,78 +7869,38 @@ function App() {
       {!['/explore', '/hub', '/profile'].includes(currentPath) && (
       <footer className="footer-large">
         <div className="container">
-          <div className="footer-large-grid">
-            {/* Column 1: Company */}
-            <div className="footer-column">
-              <h4>Company</h4>
-              <ul>
-                <li><a onClick={() => scrollTo('track')}>Home</a></li>
-                <li><a onClick={() => scrollTo('blog')}>News</a></li>
-                <li><a onClick={() => scrollTo('reviews')}>Reviews</a></li>
-                <li><a onClick={() => scrollTo('support-links')}>Contact Us</a></li>
-                <li><a onClick={() => scrollTo('write-review')}>Leave Feedback</a></li>
-              </ul>
+          <div className="footer-compact-top">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <img src="/c-logo.png" alt="Caseily" style={{ height: '24px', width: 'auto', borderRadius: '6px' }} />
+              <span style={{ fontWeight: 900, fontSize: '16px', letterSpacing: '-0.3px', color: '#ffffff' }}>caseily</span>
             </div>
-
-            {/* Column 2: Legal */}
-            <div className="footer-column">
-              <h4>Legal</h4>
-              <ul>
-                <li><a>About Us</a></li>
-                <li><a>Terms & Conditions</a></li>
-                <li><a>Privacy Policy</a></li>
-                <li><a>Shipping Policy</a></li>
-                <li><a>Return Policy</a></li>
-              </ul>
-            </div>
-
-            {/* Column 3: Social Media */}
-            <div className="footer-column">
-              <h4>Social Media</h4>
-              <div className="footer-social-icons">
-                <a href="https://youtube.com/@caseilyplus?si=GXIR-3isU2OCFKY8" target="_blank" rel="noopener noreferrer" title="YouTube">
-                  <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
-                </a>
-                <a href="https://whatsapp.com/channel/0029VbApzgg9cDDUfdHPdQ2z" target="_blank" rel="noopener noreferrer" title="WhatsApp Channel">
-                  <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
-                </a>
-                <a href="https://www.snapchat.com/add/caseilyplus" target="_blank" rel="noopener noreferrer" title="Snapchat">
-                  <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12.146 1.768c-1.894 0-3.518.558-4.757 1.635-1.235 1.071-1.928 2.585-2.062 4.542-.146 2.128.536 3.512.923 4.298.397.808.574 1.168.328 1.458-.204.24-.766.425-1.428.643-1.077.355-2.392.79-3.045 1.503-.314.342-.505.776-.505 1.155 0 .393.18.847.531 1.25.437.5 1.16.89 2.023 1.09.28.064.385.16.347.315-.054.218-.176.621-.304 1.042-.15.49-.313 1.025-.333 1.348-.009.155.032.285.127.375.116.108.286.136.488.077.301-.088.757-.282 1.264-.496.653-.275 1.411-.595 1.954-.627.171-.01.32.063.504.16.398.21.942.497 1.554.809.84.428 1.83.932 2.394.932s1.554-.504 2.395-.932c.611-.312 1.155-.599 1.553-.809.183-.097.333-.17.503-.16.543.032 1.3.352 1.954.627.507.214.963.408 1.264.496.202.06.372.031.488-.077.095-.09.136-.22.127-.375-.02-.323-.183-.858-.333-1.348-.128-.421-.25-.824-.304-1.042-.038-.155.067-.251.347-.315.863-.2 1.586-.59 2.023-1.09.35-.403.531-.857.531-1.25 0-.379-.19-.813-.505-1.155-.653-.713-1.968-1.148-3.045-1.503-.662-.218-1.224-.403-1.428-.643-.246-.29-.069-.65.328-1.458.387-.786 1.069-2.17.923-4.298-.134-1.957-.827-3.471-2.062-4.542-1.239-1.077-2.863-1.635-4.757-1.635z"/></svg>
-                </a>
-                <a href="https://wa.me/c/919167788773" target="_blank" rel="noopener noreferrer" title="WhatsApp Catalog">
-                  <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
-                </a>
-              </div>
-            </div>
-
-            {/* Column 4: Site links */}
-            <div className="footer-column">
-              <h4>Site links</h4>
-              <ul>
-                <li><a onClick={() => window.location.href = '/admin'}>Admin Dashboard</a></li>
-                <li><a>B2B Pricing</a></li>
-                <li><a>Distribution</a></li>
-                <li><a>Careers</a></li>
-              </ul>
-            </div>
-
-            {/* Column 5: Site Map */}
-            <div className="footer-column">
-              <h4>Site Map</h4>
-              <ul>
-                <li><a onClick={() => scrollTo('faq')}>FAQ</a></li>
-                <li><a onClick={() => scrollTo('support-links')}>Help Center</a></li>
-                <li><a>Site Map XML</a></li>
-              </ul>
+            <div className="footer-social-icons">
+              <a href="https://youtube.com/@caseilyplus?si=GXIR-3isU2OCFKY8" target="_blank" rel="noopener noreferrer" title="YouTube">
+                <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+              </a>
+              <a href="https://whatsapp.com/channel/0029VbApzgg9cDDUfdHPdQ2z" target="_blank" rel="noopener noreferrer" title="WhatsApp Channel">
+                <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+              </a>
+              <a href="https://www.snapchat.com/add/caseilyplus" target="_blank" rel="noopener noreferrer" title="Snapchat">
+                <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12.146 1.768c-1.894 0-3.518.558-4.757 1.635-1.235 1.071-1.928 2.585-2.062 4.542-.146 2.128.536 3.512.923 4.298.397.808.574 1.168.328 1.458-.204.24-.766.425-1.428.643-1.077.355-2.392.79-3.045 1.503-.314.342-.505.776-.505 1.155 0 .393.18.847.531 1.25.437.5 1.16.89 2.023 1.09.28.064.385.16.347.315-.054.218-.176.621-.304 1.042-.15.49-.313 1.025-.333 1.348-.009.155.032.285.127.375.116.108.286.136.488.077.301-.088.757-.282 1.264-.496.653-.275 1.411-.595 1.954-.627.171-.01.32.063.504.16.398.21.942.497 1.554.809.84.428 1.83.932 2.394.932s1.554-.504 2.395-.932c.611-.312 1.155-.599 1.553-.809.183-.097.333-.17.503-.16.543.032 1.3.352 1.954.627.507.214.963.408 1.264.496.202.06.372.031.488-.077.095-.09.136-.22.127-.375-.02-.323-.183-.858-.333-1.348-.128-.421-.25-.824-.304-1.042-.038-.155.067-.251.347-.315.863-.2 1.586-.59 2.023-1.09.35-.403.531-.857.531-1.25 0-.379-.19-.813-.505-1.155-.653-.713-1.968-1.148-3.045-1.503-.662-.218-1.224-.403-1.428-.643-.246-.29-.069-.65.328-1.458.387-.786 1.069-2.17.923-4.298-.134-1.957-.827-3.471-2.062-4.542-1.239-1.077-2.863-1.635-4.757-1.635z"/></svg>
+              </a>
+              <a href="https://wa.me/c/919167788773" target="_blank" rel="noopener noreferrer" title="WhatsApp Catalog">
+                <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+              </a>
             </div>
           </div>
 
+          <div className="footer-compact-links">
+            <a onClick={() => { window.history.pushState({}, '', '/news'); setCurrentPath('/news'); window.scrollTo(0, 0); }}>News</a>
+            <a onClick={() => { window.history.pushState({}, '', '/reviews'); setCurrentPath('/reviews'); window.scrollTo(0, 0); }}>Reviews</a>
+            <a onClick={() => { window.history.pushState({}, '', '/shop'); setCurrentPath('/shop'); window.scrollTo(0, 0); }}>Shop</a>
+            <a onClick={() => window.open('https://wa.me/919987759591', '_blank')}>Contact Us</a>
+            <a onClick={() => { window.location.href = '/admin'; }}>Admin</a>
+          </div>
+
           <div className="footer-bottom">
-            <div>© {new Date().getFullYear()} Caseily · All rights reserved</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <img src="/c-logo.png" alt="Caseily" style={{ height: '24px', width: 'auto', borderRadius: '4px' }} />
-              <span style={{ fontWeight: 800, letterSpacing: '-0.5px' }}>caseily</span>
-            </div>
+            <span>© {new Date().getFullYear()} Caseily · All rights reserved</span>
+            <span>Terms · Privacy · Shipping</span>
           </div>
         </div>
       </footer>
