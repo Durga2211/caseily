@@ -1206,3 +1206,686 @@ export function WaterSortGame() {
   );
 }
 
+// ═══════════════════════════════════════════════════════
+// SOLITAIRE MINI GAME (Mobile Klondike)
+// ═══════════════════════════════════════════════════════
+export function SolitaireGame() {
+  const SUITS = [
+    { symbol: '♠', color: '#0f172a', isRed: false },
+    { symbol: '♥', color: '#dc2626', isRed: true },
+    { symbol: '♣', color: '#0f172a', isRed: false },
+    { symbol: '♦', color: '#dc2626', isRed: true },
+  ]
+  const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+
+  const createDeal = () => {
+    const deck = []
+    for (let s = 0; s < 4; s++) {
+      for (let r = 1; r <= 13; r++) {
+        deck.push({ id: `${s}-${r}`, suit: s, rank: r, faceUp: false })
+      }
+    }
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[deck[i], deck[j]] = [deck[j], deck[i]]
+    }
+    const tableau = Array.from({ length: 7 }, () => [])
+    let cursor = 0
+    for (let col = 0; col < 7; col++) {
+      for (let row = 0; row <= col; row++) {
+        const c = { ...deck[cursor++], faceUp: row === col }
+        tableau[col].push(c)
+      }
+    }
+    const stock = deck.slice(cursor).map(c => ({ ...c, faceUp: false }))
+    return { tableau, stock, waste: [], foundations: [[], [], [], []], moves: 0 }
+  }
+
+  const [game, setGame] = React.useState(createDeal)
+  const [selected, setSelected] = React.useState(null) // { zone: 'waste'|'tableau', col?, idx? }
+
+  const drawFromStock = () => {
+    setSelected(null)
+    setGame(prev => {
+      if (prev.stock.length === 0) {
+        if (prev.waste.length === 0) return prev
+        return {
+          ...prev,
+          stock: prev.waste.slice().reverse().map(c => ({ ...c, faceUp: false })),
+          waste: [],
+          moves: prev.moves + 1
+        }
+      }
+      const nextStock = prev.stock.slice()
+      const top = { ...nextStock.pop(), faceUp: true }
+      return { ...prev, stock: nextStock, waste: [...prev.waste, top], moves: prev.moves + 1 }
+    })
+  }
+
+  const tryMoveToFoundation = (card, sourceZone, sourceCol, sourceIdx) => {
+    const fIdx = card.suit
+    const pile = game.foundations[fIdx]
+    const expectedRank = pile.length + 1
+    if (card.rank !== expectedRank) return false
+
+    setGame(prev => {
+      const nextFound = prev.foundations.map((f, idx) => idx === fIdx ? [...f, card] : f)
+      const nextWaste = sourceZone === 'waste' ? prev.waste.slice(0, -1) : prev.waste
+      const nextTab = prev.tableau.map((col, idx) => {
+        if (sourceZone !== 'tableau' || idx !== sourceCol) return col
+        const trimmed = col.slice(0, sourceIdx)
+        if (trimmed.length > 0 && !trimmed[trimmed.length - 1].faceUp) {
+          trimmed[trimmed.length - 1] = { ...trimmed[trimmed.length - 1], faceUp: true }
+        }
+        return trimmed
+      })
+      return { ...prev, foundations: nextFound, waste: nextWaste, tableau: nextTab, moves: prev.moves + 1 }
+    })
+    setSelected(null)
+    return true
+  }
+
+  const handleSelectOrMoveTableau = (targetCol, targetCardIdx) => {
+    if (!selected) {
+      const colCards = game.tableau[targetCol]
+      if (!colCards || colCards.length === 0) return
+      const idx = targetCardIdx ?? colCards.length - 1
+      if (!colCards[idx].faceUp) return
+      // Single click when at end also checks if directly tapping again can move to foundation
+      setSelected({ zone: 'tableau', col: targetCol, idx })
+      return
+    }
+
+    if (selected.zone === 'tableau' && selected.col === targetCol) {
+      // Tapping same top card tries quick move to foundation, else deselect
+      const colCards = game.tableau[targetCol]
+      if (selected.idx === colCards.length - 1) {
+        if (tryMoveToFoundation(colCards[selected.idx], 'tableau', targetCol, selected.idx)) return
+      }
+      setSelected(null)
+      return
+    }
+
+    let movingCards = []
+    if (selected.zone === 'waste') {
+      if (game.waste.length === 0) return
+      movingCards = [game.waste[game.waste.length - 1]]
+    } else {
+      movingCards = game.tableau[selected.col].slice(selected.idx)
+    }
+    if (movingCards.length === 0) { setSelected(null); return }
+
+    const lead = movingCards[0]
+    const destCol = game.tableau[targetCol]
+    const destTop = destCol[destCol.length - 1]
+
+    const canPlace = !destTop
+      ? lead.rank === 13
+      : (destTop.faceUp && SUITS[lead.suit].isRed !== SUITS[destTop.suit].isRed && lead.rank === destTop.rank - 1)
+
+    if (!canPlace) {
+      // Switch selection if clicking another face-up card
+      if (destCol.length > 0 && destCol[targetCardIdx ?? destCol.length - 1]?.faceUp) {
+        setSelected({ zone: 'tableau', col: targetCol, idx: targetCardIdx ?? destCol.length - 1 })
+      } else {
+        setSelected(null)
+      }
+      return
+    }
+
+    setGame(prev => {
+      const nextWaste = selected.zone === 'waste' ? prev.waste.slice(0, -1) : prev.waste
+      const nextTab = prev.tableau.map((col, idx) => {
+        if (selected.zone === 'tableau' && idx === selected.col) {
+          const remain = col.slice(0, selected.idx)
+          if (remain.length > 0 && !remain[remain.length - 1].faceUp) {
+            remain[remain.length - 1] = { ...remain[remain.length - 1], faceUp: true }
+          }
+          return remain
+        }
+        if (idx === targetCol) {
+          return [...col, ...movingCards]
+        }
+        return col
+      })
+      return { ...prev, waste: nextWaste, tableau: nextTab, moves: prev.moves + 1 }
+    })
+    setSelected(null)
+  }
+
+  const totalFoundation = game.foundations.reduce((acc, f) => acc + f.length, 0)
+  const won = totalFoundation === 52
+  const selectedCard = selected
+    ? (selected.zone === 'waste'
+        ? game.waste[game.waste.length - 1]
+        : game.tableau[selected.col]?.[selected.idx])
+    : null
+
+  return (
+    <div style={{ width: '100%', maxWidth: '370px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ fontSize: '13px', fontWeight: '800', color: 'var(--ink-strong)' }}>
+          Moves: {game.moves} • Sorted: {totalFoundation}/52
+        </span>
+        <button
+          type="button"
+          onClick={() => { setGame(createDeal()); setSelected(null) }}
+          style={{ padding: '6px 12px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
+        >
+          ↻ New Deal
+        </button>
+      </div>
+      {selectedCard && (
+        <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#1d4ed8', background: 'rgba(37,99,235,0.08)', padding: '6px 10px', borderRadius: '8px', textAlign: 'center' }}>
+          Selected: {RANKS[selectedCard.rank - 1]}{SUITS[selectedCard.suit].symbol} — tap destination column or tap again for Foundation
+        </div>
+      )}
+
+      {/* Top Row: Stock, Waste & 4 Foundations */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' }}>
+        {/* Stock */}
+        <button
+          type="button"
+          onClick={drawFromStock}
+          style={{
+            height: '58px',
+            borderRadius: '8px',
+            border: '1.5px solid #334155',
+            background: game.stock.length > 0 ? 'linear-gradient(135deg, #0b1120, #1e3a8a)' : 'var(--bg-card)',
+            color: game.stock.length > 0 ? '#fff' : 'var(--ink-muted)',
+            fontSize: '14px',
+            fontWeight: '800',
+            cursor: 'pointer'
+          }}
+        >
+          {game.stock.length > 0 ? `🂠 ${game.stock.length}` : '↻'}
+        </button>
+
+        {/* Waste */}
+        {(() => {
+          const topWaste = game.waste[game.waste.length - 1]
+          const isSel = selected?.zone === 'waste'
+          return (
+            <button
+              type="button"
+              onClick={() => {
+                if (!topWaste) return
+                if (isSel) {
+                  if (tryMoveToFoundation(topWaste, 'waste')) return
+                  setSelected(null)
+                } else {
+                  setSelected({ zone: 'waste' })
+                }
+              }}
+              style={{
+                height: '58px',
+                borderRadius: '8px',
+                border: isSel ? '2.5px solid #2563eb' : '1px solid #cbd5e1',
+                background: topWaste ? '#fff' : 'var(--bg-card)',
+                color: topWaste ? SUITS[topWaste.suit].color : '#94a3b8',
+                fontWeight: '900',
+                fontSize: '13px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: topWaste ? 'pointer' : 'default'
+              }}
+            >
+              {topWaste ? (
+                <>
+                  <span>{RANKS[topWaste.rank - 1]}</span>
+                  <span>{SUITS[topWaste.suit].symbol}</span>
+                </>
+              ) : '—'}
+            </button>
+          )
+        })()}
+
+        <div />
+
+        {/* Foundations */}
+        {game.foundations.map((pile, sIdx) => {
+          const top = pile[pile.length - 1]
+          return (
+            <button
+              key={sIdx}
+              type="button"
+              onClick={() => {
+                if (!selected) return
+                if (selected.zone === 'waste' && game.waste.length > 0) {
+                  tryMoveToFoundation(game.waste[game.waste.length - 1], 'waste')
+                } else if (selected.zone === 'tableau') {
+                  const colCards = game.tableau[selected.col]
+                  if (selected.idx === colCards.length - 1) {
+                    tryMoveToFoundation(colCards[selected.idx], 'tableau', selected.col, selected.idx)
+                  }
+                }
+              }}
+              style={{
+                height: '58px',
+                borderRadius: '8px',
+                border: '1.5px dashed #94a3b8',
+                background: top ? '#fff' : 'rgba(255,255,255,0.4)',
+                color: SUITS[sIdx].color,
+                fontWeight: '900',
+                fontSize: '13px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              {top ? `${RANKS[top.rank - 1]}${SUITS[top.suit].symbol}` : SUITS[sIdx].symbol}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Tableau 7 Columns */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', minHeight: '250px', alignItems: 'start' }}>
+        {game.tableau.map((col, colIdx) => (
+          <div
+            key={colIdx}
+            onClick={() => { if (col.length === 0) handleSelectOrMoveTableau(colIdx, 0) }}
+            style={{
+              minHeight: '180px',
+              display: 'flex',
+              flexDirection: 'column',
+              borderRadius: '8px',
+              border: col.length === 0 ? '1px dashed rgba(148,163,184,0.5)' : 'none'
+            }}
+          >
+            {col.map((card, rowIdx) => {
+              const isSel = selected?.zone === 'tableau' && selected.col === colIdx && rowIdx >= selected.idx
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleSelectOrMoveTableau(colIdx, rowIdx)
+                  }}
+                  style={{
+                    height: card.faceUp ? '44px' : '16px',
+                    marginTop: rowIdx === 0 ? 0 : (col[rowIdx - 1].faceUp ? '-22px' : '-4px'),
+                    borderRadius: '6px',
+                    border: isSel ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                    background: card.faceUp ? '#ffffff' : 'linear-gradient(135deg, #172554, #0f172a)',
+                    color: card.faceUp ? SUITS[card.suit].color : '#fff',
+                    fontSize: '11.5px',
+                    fontWeight: '900',
+                    padding: '2px',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'center',
+                    cursor: card.faceUp ? 'pointer' : 'default',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.12)',
+                    position: 'relative',
+                    zIndex: rowIdx + 1
+                  }}
+                >
+                  {card.faceUp ? `${RANKS[card.rank - 1]}${SUITS[card.suit].symbol}` : ''}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+
+      {won && (
+        <div style={{ padding: '14px', borderRadius: '14px', background: '#dcfce7', color: '#15803d', fontWeight: '800', textAlign: 'center' }}>
+          🎉 You Won Solitaire in {game.moves} moves!
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ═══════════════════════════════════════════════════════
+// LUDO MINI GAME (You vs Bot)
+// ═══════════════════════════════════════════════════════
+export function LudoGame() {
+  // 28-step outer loop coordinates on a 9x9 mobile grid + home finish
+  const TRACK = [
+    [0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0],
+    [8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[8,8],
+    [7,8],[6,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8],
+    [0,7],[0,6],[0,5],[0,4],[0,3],[0,2],[0,1],
+  ]
+  const TRACK_LEN = TRACK.length // 32 cells
+  const SAFE_INDICES = new Set([0, 8, 16, 24])
+  const PLAYERS = [
+    { name: 'You', color: '#ef4444', startIdx: 0, homeEmoji: '🔴' },
+    { name: 'Caseily Bot', color: '#eab308', startIdx: 16, homeEmoji: '🟡' },
+  ]
+
+  // Start with Token #1 ready on Start cell so turn 1 is immediately playable; roll 6 to release tokens #2-#4
+  const [tokens, setTokens] = React.useState([
+    [0, -1, -1, -1], // You (Red)
+    [0, -1, -1, -1], // Bot (Yellow)
+  ])
+  const [turn, setTurn] = React.useState(0)
+  const [dice, setDice] = React.useState(null)
+  const [rolled, setRolled] = React.useState(false)
+  const [statusMsg, setStatusMsg] = React.useState('Tap Roll Dice to start!')
+  const [winner, setWinner] = React.useState(null)
+  const skipTimerRef = React.useRef(null)
+
+  React.useEffect(() => {
+    return () => {
+      if (skipTimerRef.current) clearTimeout(skipTimerRef.current)
+    }
+  }, [])
+
+  const getBoardCell = (playerIdx, prog) => {
+    if (prog < 0 || prog >= TRACK_LEN) return null
+    return (PLAYERS[playerIdx].startIdx + prog) % TRACK_LEN
+  }
+
+  const getValidTokenIndices = (pIdx, rollVal, curTokens) => {
+    return curTokens[pIdx]
+      .map((prog, tIdx) => {
+        if (prog === TRACK_LEN) return -1
+        if (prog === -1) return rollVal === 6 ? tIdx : -1
+        if (prog + rollVal <= TRACK_LEN) return tIdx
+        return -1
+      })
+      .filter(i => i !== -1)
+  }
+
+  const executeTokenMove = (pIdx, tIdx, rollVal, baseTokens = tokens) => {
+    const curProg = baseTokens[pIdx][tIdx]
+    const nextProg = curProg === -1 ? 0 : curProg + rollVal
+    const nextTokens = baseTokens.map((arr, i) => i === pIdx ? arr.map((v, j) => j === tIdx ? nextProg : v) : arr.slice())
+
+    let bonusTurn = rollVal === 6 || nextProg === TRACK_LEN
+    let info = `${PLAYERS[pIdx].name} moved token #${tIdx + 1}`
+
+    if (nextProg < TRACK_LEN) {
+      const landedCell = getBoardCell(pIdx, nextProg)
+      if (!SAFE_INDICES.has(landedCell)) {
+        const opp = 1 - pIdx
+        nextTokens[opp] = nextTokens[opp].map(oppProg => {
+          if (oppProg >= 0 && oppProg < TRACK_LEN && getBoardCell(opp, oppProg) === landedCell) {
+            bonusTurn = true
+            info = `💥 ${PLAYERS[pIdx].name} captured ${PLAYERS[opp].name}! Extra roll!`
+            return -1
+          }
+          return oppProg
+        })
+      }
+    } else if (nextProg === TRACK_LEN) {
+      info = `🏁 ${PLAYERS[pIdx].name}'s token reached Home!`
+    }
+
+    setTokens(nextTokens)
+
+    if (nextTokens[pIdx].every(p => p === TRACK_LEN)) {
+      setWinner(PLAYERS[pIdx].name)
+      setStatusMsg(`🏆 ${PLAYERS[pIdx].name} wins Ludo!`)
+      setRolled(false)
+      return
+    }
+
+    const nextTurn = bonusTurn ? pIdx : 1 - pIdx
+    setTurn(nextTurn)
+    setRolled(false)
+    setDice(rollVal)
+    setStatusMsg(bonusTurn ? `${info} Roll again!` : `${info} — ${PLAYERS[nextTurn].name}'s turn`)
+  }
+
+  const handleRoll = () => {
+    if (winner || rolled || turn !== 0) return
+    const val = Math.floor(Math.random() * 6) + 1
+    setDice(val)
+    const valid = getValidTokenIndices(0, val, tokens)
+    if (valid.length === 0) {
+      setRolled(true)
+      setStatusMsg(`Rolled ${val} — no valid moves. Bot's turn!`)
+      if (skipTimerRef.current) clearTimeout(skipTimerRef.current)
+      skipTimerRef.current = setTimeout(() => {
+        setTurn(1)
+        setRolled(false)
+      }, 650)
+      return
+    }
+    if (valid.length === 1) {
+      executeTokenMove(0, valid[0], val)
+      return
+    }
+    setRolled(true)
+    setStatusMsg(`Rolled ${val}! Tap a glowing red token to move`)
+  }
+
+  // Bot turn automation
+  React.useEffect(() => {
+    if (winner || turn !== 1) return
+    const t = setTimeout(() => {
+      const val = Math.floor(Math.random() * 6) + 1
+      setDice(val)
+      const valid = getValidTokenIndices(1, val, tokens)
+      if (valid.length === 0) {
+        setStatusMsg(`Bot rolled ${val} (skipped) — Your turn!`)
+        setTurn(0)
+        setRolled(false)
+        return
+      }
+      // Smart bot prioritizes capture or home finish, else highest progress / spawn
+      let pick = valid[0]
+      for (const ti of valid) {
+        const nextP = tokens[1][ti] === -1 ? 0 : tokens[1][ti] + val
+        if (nextP === TRACK_LEN) { pick = ti; break }
+        const cell = getBoardCell(1, nextP)
+        if (!SAFE_INDICES.has(cell) && tokens[0].some(op => op >= 0 && op < TRACK_LEN && getBoardCell(0, op) === cell)) {
+          pick = ti; break
+        }
+      }
+      executeTokenMove(1, pick, val, tokens)
+    }, 650)
+    return () => clearTimeout(t)
+  }, [turn, winner, tokens])
+
+  const resetLudo = () => {
+    if (skipTimerRef.current) clearTimeout(skipTimerRef.current)
+    setTokens([[0, -1, -1, -1], [0, -1, -1, -1]])
+    setTurn(0)
+    setDice(null)
+    setRolled(false)
+    setWinner(null)
+    setStatusMsg('Tap Roll Dice to start!')
+  }
+
+  const RED_BASE_SLOTS = [[1, 1], [3, 1], [1, 3], [3, 3]]
+  const BOT_BASE_SLOTS = [[5, 5], [7, 5], [5, 7], [7, 7]]
+  const validPlayerMoves = turn === 0 && rolled && dice ? new Set(getValidTokenIndices(0, dice, tokens)) : new Set()
+
+  return (
+    <div style={{ width: '100%', maxWidth: '340px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+      <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: '800', color: 'var(--ink-strong)' }}>
+        <span>🔴 You: {tokens[0].filter(p => p === TRACK_LEN).length}/4</span>
+        <span>🟡 Bot: {tokens[1].filter(p => p === TRACK_LEN).length}/4</span>
+        <button type="button" onClick={resetLudo} style={{ padding: '5px 10px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}>Reset</button>
+      </div>
+
+      {/* 9x9 Visual Ludo Grid */}
+      <div style={{
+        width: '100%',
+        aspectRatio: '1/1',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(9, 1fr)',
+        gridTemplateRows: 'repeat(9, 1fr)',
+        gap: '2px',
+        padding: '6px',
+        borderRadius: '18px',
+        background: '#0f172a',
+        border: '2px solid #1e3a8a',
+        boxSizing: 'border-box'
+      }}>
+        {Array.from({ length: 81 }, (_, flat) => {
+          const x = flat % 9
+          const y = Math.floor(flat / 9)
+          const trackIdx = TRACK.findIndex(([tx, ty]) => tx === x && ty === y)
+          const isCenter = x === 4 && y === 4
+          const isRedHomeBox = x >= 1 && x <= 3 && y >= 1 && y <= 3
+          const isBotHomeBox = x >= 5 && x <= 7 && y >= 5 && y <= 7
+          const redBaseIdx = RED_BASE_SLOTS.findIndex(([bx, by]) => bx === x && by === y)
+          const botBaseIdx = BOT_BASE_SLOTS.findIndex(([bx, by]) => bx === x && by === y)
+          const hasRedBaseToken = redBaseIdx !== -1 && tokens[0][redBaseIdx] === -1
+          const hasBotBaseToken = botBaseIdx !== -1 && tokens[1][botBaseIdx] === -1
+          const canReleaseBoardBase = hasRedBaseToken && validPlayerMoves.has(redBaseIdx)
+
+          const tokensHere = []
+          if (trackIdx !== -1) {
+            PLAYERS.forEach((_, pIdx) => {
+              tokens[pIdx].forEach((prog, tIdx) => {
+                if (prog >= 0 && prog < TRACK_LEN && getBoardCell(pIdx, prog) === trackIdx) {
+                  tokensHere.push({ pIdx, tIdx })
+                }
+              })
+            })
+          }
+
+          return (
+            <div
+              key={flat}
+              style={{
+                borderRadius: '5px',
+                background: isCenter
+                  ? 'linear-gradient(135deg, #ef4444 0%, #eab308 100%)'
+                  : trackIdx === 0
+                    ? 'rgba(239,68,68,0.35)'
+                    : trackIdx === 16
+                      ? 'rgba(234,179,8,0.35)'
+                      : trackIdx !== -1
+                        ? (SAFE_INDICES.has(trackIdx) ? 'rgba(59,130,246,0.3)' : 'rgba(255,255,255,0.12)')
+                        : isRedHomeBox
+                          ? 'rgba(239,68,68,0.18)'
+                          : isBotHomeBox
+                            ? 'rgba(234,179,8,0.18)'
+                            : 'rgba(15,23,42,0.45)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '12px',
+                position: 'relative',
+                flexWrap: 'wrap'
+              }}
+            >
+              {isCenter && <span style={{ fontSize: '14px' }}>🏁</span>}
+              {SAFE_INDICES.has(trackIdx) && tokensHere.length === 0 && <span style={{ fontSize: '9px', opacity: 0.75, color: '#fff' }}>★</span>}
+              {hasRedBaseToken && (
+                <button
+                  type="button"
+                  disabled={!canReleaseBoardBase}
+                  onClick={() => canReleaseBoardBase && executeTokenMove(0, redBaseIdx, dice)}
+                  style={{
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '50%',
+                    background: '#ef4444',
+                    border: canReleaseBoardBase ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.8)',
+                    boxShadow: canReleaseBoardBase ? '0 0 8px #ffffff' : 'none',
+                    padding: 0,
+                    cursor: canReleaseBoardBase ? 'pointer' : 'default'
+                  }}
+                />
+              )}
+              {hasBotBaseToken && (
+                <div
+                  style={{
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '50%',
+                    background: '#eab308',
+                    border: '1.5px solid rgba(255,255,255,0.8)'
+                  }}
+                />
+              )}
+              {tokensHere.map(({ pIdx, tIdx }) => {
+                const canTap = pIdx === 0 && validPlayerMoves.has(tIdx)
+                return (
+                  <button
+                    key={`${pIdx}-${tIdx}`}
+                    type="button"
+                    disabled={!canTap}
+                    onClick={() => canTap && executeTokenMove(0, tIdx, dice)}
+                    style={{
+                      width: tokensHere.length > 1 ? '11px' : '18px',
+                      height: tokensHere.length > 1 ? '11px' : '18px',
+                      borderRadius: '50%',
+                      background: PLAYERS[pIdx].color,
+                      border: canTap ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.85)',
+                      boxShadow: canTap ? '0 0 8px #ffffff' : 'none',
+                      padding: 0,
+                      cursor: canTap ? 'pointer' : 'default'
+                    }}
+                  />
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Base Tokens & Dice Controls */}
+      <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', background: 'var(--bg-card)', padding: '12px', borderRadius: '16px', border: '1px solid var(--border)' }}>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          <span style={{ fontSize: '11.5px', fontWeight: '800', color: 'var(--ink-muted)' }}>Base:</span>
+          {tokens[0].map((prog, tIdx) => {
+            if (prog !== -1) return null
+            const canRelease = validPlayerMoves.has(tIdx)
+            return (
+              <button
+                key={tIdx}
+                type="button"
+                disabled={!canRelease}
+                onClick={() => canRelease && executeTokenMove(0, tIdx, dice)}
+                style={{
+                  width: '24px',
+                  height: '24px',
+                  borderRadius: '50%',
+                  background: '#ef4444',
+                  color: '#fff',
+                  border: canRelease ? '2.5px solid #0f172a' : '1px solid #fff',
+                  boxShadow: canRelease ? '0 0 8px rgba(239,68,68,0.8)' : 'none',
+                  fontSize: '10px',
+                  fontWeight: '900',
+                  cursor: canRelease ? 'pointer' : 'default'
+                }}
+              >
+                {tIdx + 1}
+              </button>
+            )
+          })}
+          {tokens[0].every(p => p !== -1) && <span style={{ fontSize: '11.5px', color: 'var(--ink-faint)' }}>All active</span>}
+        </div>
+
+        <button
+          type="button"
+          disabled={turn !== 0 || rolled || !!winner}
+          onClick={handleRoll}
+          style={{
+            padding: '10px 18px',
+            borderRadius: '999px',
+            background: turn === 0 && !rolled && !winner ? 'linear-gradient(135deg, #0b1120, #1e3a8a)' : '#cbd5e1',
+            color: '#fff',
+            border: 'none',
+            fontWeight: '800',
+            fontSize: '13.5px',
+            cursor: turn === 0 && !rolled && !winner ? 'pointer' : 'not-allowed'
+          }}
+        >
+          🎲 {winner ? 'Game Over' : turn === 1 ? `Bot (${dice ?? '…'})` : rolled ? `Pick Token (${dice})` : 'Roll Dice'}
+        </button>
+      </div>
+
+      <div style={{ fontSize: '12.5px', fontWeight: '700', color: 'var(--ink-strong)', textAlign: 'center' }}>
+        {statusMsg}
+      </div>
+    </div>
+  )
+}
+
+

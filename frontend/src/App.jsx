@@ -9,6 +9,43 @@ const TicTacToeGame = lazy(() => import('./InsiderGames').then(m => ({ default: 
 const ConnectFourGame = lazy(() => import('./InsiderGames').then(m => ({ default: m.ConnectFourGame })))
 const MemoryMatchGame = lazy(() => import('./InsiderGames').then(m => ({ default: m.MemoryMatchGame })))
 const WaterSortGame = lazy(() => import('./InsiderGames').then(m => ({ default: m.WaterSortGame })))
+const SolitaireGame = lazy(() => import('./InsiderGames').then(m => ({ default: m.SolitaireGame })))
+const LudoGame = lazy(() => import('./InsiderGames').then(m => ({ default: m.LudoGame })))
+
+const PROFILE_EMOJIS = ['😎', '🔥', '🚀', '💜', '🎮', '👑', '⚡', '🌟', '🦊', '🐼', '🎧', '📱']
+
+function getEmbeddableScreeningVideo(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return { kind: 'none', src: '' }
+  const url = rawUrl.trim()
+  try {
+    const u = new URL(url)
+    const host = u.hostname.replace(/^www\./, '')
+    if (host === 'youtu.be') {
+      const id = u.pathname.slice(1).split('/')[0]
+      if (id) return { kind: 'iframe', src: `https://www.youtube.com/embed/${id}?autoplay=1&rel=0` }
+    }
+    if (host.includes('youtube.com')) {
+      const vParam = u.searchParams.get('v')
+      if (vParam) return { kind: 'iframe', src: `https://www.youtube.com/embed/${vParam}?autoplay=1&rel=0` }
+      const parts = u.pathname.split('/').filter(Boolean)
+      if ((parts[0] === 'shorts' || parts[0] === 'live' || parts[0] === 'embed') && parts[1]) {
+        return { kind: 'iframe', src: `https://www.youtube.com/embed/${parts[1]}?autoplay=1&rel=0` }
+      }
+    }
+    if (host.includes('vimeo.com')) {
+      const id = u.pathname.split('/').filter(Boolean).pop()
+      if (id && /^\d+$/.test(id)) return { kind: 'iframe', src: `https://player.vimeo.com/video/${id}` }
+    }
+    if (host.includes('drive.google.com')) {
+      const m = url.match(/\/d\/([a-zA-Z0-9_-]+)/)
+      if (m?.[1]) return { kind: 'iframe', src: `https://drive.google.com/file/d/${m[1]}/preview` }
+    }
+  } catch {}
+  if (/\.(mp4|webm|mov|m4v)(\?|$)/i.test(url)) {
+    return { kind: 'video', src: url }
+  }
+  return { kind: 'external', src: url }
+}
 import ReelsPage from './ReelsPage'
 import CommunityWall from './components/CommunityWall'
 import OptimizedImage from './components/OptimizedImage'
@@ -967,6 +1004,9 @@ function AdminDashboard({ onReelsUpdated }) {
   const [storySuccess, setStorySuccess] = useState('')
   const [adminSuggestions, setAdminSuggestions] = useState([])
   const [loadingSuggestions, setLoadingSuggestions] = useState(false)
+  const [adminScreenings, setAdminScreenings] = useState([])
+  const [loadingScreenings, setLoadingScreenings] = useState(false)
+  const [screeningForm, setScreeningForm] = useState({ title: '', video_url: '', host_name: 'CASEILYplus+', description: '' })
   const isLoggedIn = !!token
 
   // Generate and cleanup object URL for local video preview
@@ -1484,6 +1524,83 @@ function AdminDashboard({ onReelsUpdated }) {
     } catch (err) { console.error(err) }
   }
 
+  async function fetchAdminScreenings() {
+    setLoadingScreenings(true)
+    try {
+      const res = await fetch(`${API_URL}/api/admin/screenings`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store'
+      })
+      if (res.status === 401) { handleLogout(); return }
+      const data = await res.json()
+      setAdminScreenings(Array.isArray(data?.screenings) ? data.screenings : [])
+    } catch (err) { console.error(err) }
+    setLoadingScreenings(false)
+  }
+
+  async function handleAdminCreateScreening(e) {
+    e.preventDefault()
+    if (!screeningForm.title.trim() || !screeningForm.video_url.trim()) return
+    try {
+      const res = await fetch(`${API_URL}/api/admin/screenings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(screeningForm)
+      })
+      if (res.status === 401) { handleLogout(); return }
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        alert(d.detail || 'Failed to launch screening')
+        return
+      }
+      setScreeningForm({ title: '', video_url: '', host_name: 'CASEILYplus+', description: '' })
+      fetchAdminScreenings()
+      window.dispatchEvent(new Event('caseily_notifications_updated'))
+      window.dispatchEvent(new Event('caseily_screenings_updated'))
+    } catch (err) { console.error(err) }
+  }
+
+  async function handleScreeningStatus(screeningId, status) {
+    try {
+      const res = await fetch(`${API_URL}/api/admin/screenings/${screeningId}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ status })
+      })
+      if (res.status === 401) { handleLogout(); return }
+      if (res.ok) {
+        fetchAdminScreenings()
+        window.dispatchEvent(new Event('caseily_notifications_updated'))
+        window.dispatchEvent(new Event('caseily_screenings_updated'))
+      }
+    } catch (err) { console.error(err) }
+  }
+
+  async function handleDeleteScreening(screeningId) {
+    if (!window.confirm('Delete this screening session?')) return
+    try {
+      const res = await fetch(`${API_URL}/api/admin/screenings/${screeningId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (res.status === 401) { handleLogout(); return }
+      if (res.ok) {
+        setAdminScreenings(prev => prev.filter(s => s.id !== screeningId))
+        window.dispatchEvent(new Event('caseily_screenings_updated'))
+      }
+    } catch (err) { console.error(err) }
+  }
+
+  async function handleDeleteScreeningComment(screeningId, commentId) {
+    try {
+      const res = await fetch(`${API_URL}/api/admin/screenings/${screeningId}/comments/${commentId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (res.ok) fetchAdminScreenings()
+    } catch (err) { console.error(err) }
+  }
+
   useEffect(() => {
     if (isLoggedIn) {
       if (adminTab === 'reviews') fetchReviews()
@@ -1497,6 +1614,7 @@ function AdminDashboard({ onReelsUpdated }) {
       if (adminTab === 'reels') fetchAdminReels()
       if (adminTab === 'stories') fetchAdminStories()
       if (adminTab === 'suggestions') fetchAdminSuggestions()
+      if (adminTab === 'screenings') fetchAdminScreenings()
     }
   }, [isLoggedIn, adminTab])
 
@@ -1845,8 +1963,9 @@ function AdminDashboard({ onReelsUpdated }) {
           <button onClick={() => setAdminTab('reels')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'reels' ? '#1e3fd1' : 'transparent', color: adminTab === 'reels' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>🎬 Reels</button>
           <button onClick={() => setAdminTab('stories')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'stories' ? '#1e3fd1' : 'transparent', color: adminTab === 'stories' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>✨ Stories</button>
           <button onClick={() => setAdminTab('suggestions')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'suggestions' ? '#1e3fd1' : 'transparent', color: adminTab === 'suggestions' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>💡 Suggestions</button>
+          <button onClick={() => setAdminTab('screenings')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'screenings' ? '#1e3fd1' : 'transparent', color: adminTab === 'screenings' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>🎥 Screening</button>
           <div style={{ width: '1px', height: '24px', background: '#e2e8f0', margin: '0 4px' }}></div>
-          <button onClick={adminTab === 'reviews' ? fetchReviews : adminTab === 'insiders' ? fetchInsiders : adminTab === 'news' ? fetchNews : adminTab === 'vip' ? fetchVipRequests : adminTab === 'drops' ? fetchAdminDrops : adminTab === 'events' ? fetchAdminEvents : adminTab === 'reels' ? fetchAdminReels : adminTab === 'stories' ? fetchAdminStories : adminTab === 'suggestions' ? fetchAdminSuggestions : fetchUsers} style={{ padding: '8px 12px', borderRadius: '10px', background: '#f1f5f9', border: '1px solid #e2e8f0', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155' }}>↻ Refresh</button>
+          <button onClick={adminTab === 'reviews' ? fetchReviews : adminTab === 'insiders' ? fetchInsiders : adminTab === 'news' ? fetchNews : adminTab === 'vip' ? fetchVipRequests : adminTab === 'drops' ? fetchAdminDrops : adminTab === 'events' ? fetchAdminEvents : adminTab === 'reels' ? fetchAdminReels : adminTab === 'stories' ? fetchAdminStories : adminTab === 'suggestions' ? fetchAdminSuggestions : adminTab === 'screenings' ? fetchAdminScreenings : fetchUsers} style={{ padding: '8px 12px', borderRadius: '10px', background: '#f1f5f9', border: '1px solid #e2e8f0', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155' }}>↻ Refresh</button>
           <button onClick={() => { window.location.href = '/' }} style={{ padding: '8px 12px', borderRadius: '10px', background: '#f1f5f9', border: '1px solid #e2e8f0', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155' }}>← Site</button>
           <button onClick={handleLogout} style={{ padding: '8px 12px', borderRadius: '10px', background: '#fee2e2', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#dc2626' }}>Logout</button>
         </div>
@@ -2133,14 +2252,23 @@ function AdminDashboard({ onReelsUpdated }) {
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '20px' }}>{user.emoji || '😎'}</span>
                             <span style={{ fontWeight: '800', fontSize: '17px', color: 'var(--ink-strong)' }}>{user.name}</span>
+                            {user.username && <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#1e3a8a' }}>@{user.username}</span>}
                             <span style={{ fontSize: '11px', fontWeight: '800', padding: '3px 9px', borderRadius: '999px', background: badgeStyle.bg, color: badgeStyle.color }}>
                               {badgeStyle.label}
                             </span>
                           </div>
-                          <div style={{ fontSize: '13.5px', color: 'var(--ink-muted)', marginTop: '4px' }}>
-                            Phone: <strong>{user.phone}</strong> • Posts: <strong>{user.posts_count ?? 0}</strong>
+                          <div style={{ fontSize: '13px', color: 'var(--ink-muted)', marginTop: '4px' }}>
+                            Phone: <strong>{user.phone}</strong>{user.email ? ` • ${user.email}` : ''} • Posts: <strong>{user.posts_count ?? 0}</strong>
                           </div>
+                          {(user.phone_brand || user.phone_model || user.location || user.instagram_id) && (
+                            <div style={{ fontSize: '12px', color: '#334155', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                              {(user.phone_brand || user.phone_model) && <span>📱 {[user.phone_brand, user.phone_model].filter(Boolean).join(' ')}</span>}
+                              {user.location && <span>📍 {user.location}</span>}
+                              {user.instagram_id && <span>📸 @{user.instagram_id}</span>}
+                            </div>
+                          )}
                           <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
                             Joined: {user.created_at ? new Date(user.created_at).toLocaleString() : 'Unknown'}
                           </div>
@@ -2776,6 +2904,67 @@ function AdminDashboard({ onReelsUpdated }) {
               </div>
             )}
           </>
+        ) : adminTab === 'screenings' ? (
+          <>
+            <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0', marginBottom: '28px' }}>
+              <h2 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--ink-strong)', margin: '0 0 14px' }}>🎥 Launch Live Video Screening</h2>
+              <form onSubmit={handleAdminCreateScreening} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <input type="text" placeholder="Screening Title *" value={screeningForm.title} onChange={e => setScreeningForm(f => ({ ...f, title: e.target.value }))} style={{ padding: '11px 13px', borderRadius: '11px', border: '1px solid #cbd5e1', fontSize: '14px' }} required />
+                  <input type="text" placeholder="Host Name (e.g. CASEILYplus+)" value={screeningForm.host_name} onChange={e => setScreeningForm(f => ({ ...f, host_name: e.target.value }))} style={{ padding: '11px 13px', borderRadius: '11px', border: '1px solid #cbd5e1', fontSize: '14px' }} />
+                </div>
+                <input type="url" placeholder="Video Link (YouTube, Vimeo, Drive, or .mp4 URL) *" value={screeningForm.video_url} onChange={e => setScreeningForm(f => ({ ...f, video_url: e.target.value }))} style={{ padding: '11px 13px', borderRadius: '11px', border: '1px solid #cbd5e1', fontSize: '14px' }} required />
+                <input type="text" placeholder="Short description (optional)" value={screeningForm.description} onChange={e => setScreeningForm(f => ({ ...f, description: e.target.value }))} style={{ padding: '11px 13px', borderRadius: '11px', border: '1px solid #cbd5e1', fontSize: '14px' }} />
+                <button type="submit" style={{ padding: '12px', borderRadius: '12px', background: '#172554', color: '#fff', fontWeight: '800', border: 'none', cursor: 'pointer', fontSize: '14px' }}>Publish Live Screening</button>
+              </form>
+            </div>
+
+            <h3 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)', marginBottom: '12px' }}>All Screenings &amp; Host Requests ({adminScreenings.length})</h3>
+            {loadingScreenings ? <p style={{ color: '#64748b' }}>Loading screenings...</p> : (
+              <div style={{ display: 'grid', gap: '14px' }}>
+                {adminScreenings.map(scr => {
+                  const st = scr.status || 'pending'
+                  const inviteLink = `${window.location.origin}/?screening=${encodeURIComponent(scr.id)}`
+                  return (
+                    <div key={scr.id} style={{ background: 'var(--bg-card)', borderRadius: '16px', padding: '18px', border: st === 'pending' ? '2px solid #f59e0b' : '1px solid #e2e8f0' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <strong style={{ fontSize: '16px', color: 'var(--ink-strong)' }}>🎬 {scr.title}</strong>
+                            <span style={{ fontSize: '11px', fontWeight: '800', padding: '3px 9px', borderRadius: '999px', background: st === 'approved' ? '#dcfce7' : st === 'pending' ? '#fef3c7' : '#fee2e2', color: st === 'approved' ? '#15803d' : st === 'pending' ? '#b45309' : '#b91c1c' }}>
+                              {st.toUpperCase()}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '12.5px', color: '#64748b', marginTop: '4px' }}>Host: <strong>{scr.host_name}</strong></div>
+                          <div style={{ fontSize: '12px', color: '#1e3a8a', wordBreak: 'break-all', marginTop: '4px' }}>{scr.video_url}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          {st !== 'approved' && (
+                            <button type="button" onClick={() => handleScreeningStatus(scr.id, 'approved')} style={{ padding: '6px 11px', borderRadius: '8px', background: '#16a34a', color: '#fff', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}>✓ Approve &amp; Live</button>
+                          )}
+                          {st === 'approved' && (
+                            <button type="button" onClick={() => { navigator.clipboard?.writeText(inviteLink); alert('Invite link copied!'); }} style={{ padding: '6px 11px', borderRadius: '8px', background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}>🔗 Invite Link</button>
+                          )}
+                          <button type="button" onClick={() => handleDeleteScreening(scr.id)} style={{ padding: '6px 11px', borderRadius: '8px', background: '#fee2e2', color: '#dc2626', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}>Delete</button>
+                        </div>
+                      </div>
+                      {Array.isArray(scr.comments) && scr.comments.length > 0 && (
+                        <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid #f1f5f9', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          {scr.comments.map(c => (
+                            <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', background: '#f8fafc', padding: '6px 10px', borderRadius: '8px' }}>
+                              <span><strong>{c.author_emoji || ''} {c.author}:</strong> {c.text}</span>
+                              <button type="button" onClick={() => handleDeleteScreeningComment(scr.id, c.id)} style={{ background: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontSize: '11px', fontWeight: '700' }}>Delete</button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+                {adminScreenings.length === 0 && <p style={{ color: '#64748b', textAlign: 'center', padding: '20px' }}>No screenings yet.</p>}
+              </div>
+            )}
+          </>
         ) : null}
       </div>
     </div>
@@ -3381,6 +3570,22 @@ function App() {
   const [liveEvents, setLiveEvents] = useState([])
   const [stageMessages, setStageMessages] = useState([])
   const [stageMessageInput, setStageMessageInput] = useState('')
+  const [stageReactions, setStageReactions] = useState({ '🔥': 0, '❤️': 0, '👏': 0, '🙌': 0, '🎉': 0 })
+  const [screenings, setScreenings] = useState([])
+  const [selectedScreeningId, setSelectedScreeningId] = useState(() => {
+    try {
+      const p = new URLSearchParams(window.location.search).get('screening')
+      if (p) return p
+      if (window.location.pathname.startsWith('/screening/')) {
+        return decodeURIComponent(window.location.pathname.replace('/screening/', ''))
+      }
+    } catch {}
+    return null
+  })
+  const [screeningCommentInput, setScreeningCommentInput] = useState('')
+  const [screeningRequestOpen, setScreeningRequestOpen] = useState(false)
+  const [screeningRequestForm, setScreeningRequestForm] = useState({ title: '', video_url: '', host_name: '', description: '' })
+  const [screeningSubmitting, setScreeningSubmitting] = useState(false)
   const [messageInput, setMessageInput] = useState('')
   const [roomMemberships, setRoomMemberships] = useState(() => {
     try {
@@ -3399,7 +3604,18 @@ function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showResaleModal, setShowResaleModal] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' or 'signup'
-  const [authForm, setAuthForm] = useState({ name: '', phone: '', password: '' });
+  const [authForm, setAuthForm] = useState({
+    name: '',
+    phone: '',
+    password: '',
+    emoji: '😎',
+    username: '',
+    email: '',
+    phone_brand: '',
+    phone_model: '',
+    location: '',
+    instagram_id: ''
+  });
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
   const [profileDevices, setProfileDevices] = useState(() => {
@@ -3411,7 +3627,17 @@ function App() {
     }
   });
   const [activeProfileSheet, setActiveProfileSheet] = useState(null); // null | 'edit' | 'warranty' | 'saved' | 'compare' | 'settings'
-  const [profileEditDraft, setProfileEditDraft] = useState({ name: '', username: '', devicesText: '' });
+  const [profileEditDraft, setProfileEditDraft] = useState({
+    name: '',
+    username: '',
+    emoji: '😎',
+    email: '',
+    phone_brand: '',
+    phone_model: '',
+    location: '',
+    instagram_id: '',
+    devicesText: ''
+  });
 
   // ─── Diwali 2026 Minimal Festive State ─────────────────────────────────
   const [diwaliToast, setDiwaliToast] = useState('');
@@ -3667,7 +3893,9 @@ function App() {
       }
       setCurrentUser(data);
       setShowAuthModal(false);
-      setAuthForm({ name: '', phone: '', password: '' });
+      setAuthForm({
+        name: '', phone: '', password: '', emoji: '😎', username: '', email: '', phone_brand: '', phone_model: '', location: '', instagram_id: ''
+      });
       window.dispatchEvent(new Event('caseily_notifications_updated'));
     } catch (err) {
       setAuthError(err.message);
@@ -4401,7 +4629,7 @@ function App() {
       const res = await fetch(`${API_URL || ''}/api/events/${selectedEvent.id}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ author: currentUser.name, content: stageMessageInput })
+        body: JSON.stringify({ author: currentUser.name, author_emoji: currentUser.emoji || '😎', content: stageMessageInput })
       })
       if (res.ok) {
         setStageMessageInput('')
@@ -4410,6 +4638,61 @@ function App() {
       }
     } catch (err) { console.error(err) }
   }
+
+  const handleStageReaction = async (emoji) => {
+    if (!selectedEvent?.id) return
+    setStageReactions(prev => ({ ...prev, [emoji]: (prev[emoji] || 0) + 1 }))
+    try {
+      const res = await fetch(`${API_URL || ''}/api/events/${selectedEvent.id}/react`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emoji })
+      })
+      if (res.ok) {
+        const data = await res.json()
+        if (data?.reactions) setStageReactions(data.reactions)
+      }
+    } catch {}
+  }
+
+  const fetchPublicScreenings = async () => {
+    try {
+      const res = await fetch(`${API_URL || ''}/api/screenings`, { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        setScreenings(Array.isArray(data?.screenings) ? data.screenings : [])
+      }
+    } catch {}
+  }
+
+  useEffect(() => {
+    fetchPublicScreenings()
+    const onScreenUpdated = () => fetchPublicScreenings()
+    window.addEventListener('caseily_screenings_updated', onScreenUpdated)
+    const interval = currentPath === '/screening' || selectedScreeningId ? setInterval(fetchPublicScreenings, 5000) : null
+    return () => {
+      window.removeEventListener('caseily_screenings_updated', onScreenUpdated)
+      if (interval) clearInterval(interval)
+    }
+  }, [currentPath, selectedScreeningId])
+
+  useEffect(() => {
+    if (selectedScreeningId && currentPath !== '/screening' && currentPath !== '/admin') {
+      window.history.replaceState({}, '', `/screening?screening=${encodeURIComponent(selectedScreeningId)}`)
+      setCurrentPath('/screening')
+    }
+  }, [selectedScreeningId])
+
+  useEffect(() => {
+    if (currentPath !== '/stage-detail' || !selectedEvent?.id) return
+    const pullStage = () => {
+      fetch(`${API_URL || ''}/api/events/${selectedEvent.id}/messages`).then(r => r.json()).then(d => d?.messages && setStageMessages(d.messages)).catch(() => {})
+      fetch(`${API_URL || ''}/api/events/${selectedEvent.id}/reactions`).then(r => r.json()).then(d => d?.reactions && setStageReactions(d.reactions)).catch(() => {})
+    }
+    pullStage()
+    const timer = setInterval(pullStage, 4000)
+    return () => clearInterval(timer)
+  }, [currentPath, selectedEvent?.id])
 
   const renderReviewForm = () => {
     return (
@@ -4656,31 +4939,28 @@ function App() {
 
   if (currentPath === '/reviews') {
     return (
-      <div className="layout" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <main className="main" style={{ paddingTop: '20px', flex: 1, backgroundColor: 'var(--bg-default)' }}>
-           <div className="container" style={{ maxWidth: '1000px', margin: '0 auto', padding: '20px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', marginBottom: '32px' }}>
+      <div className="layout" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', paddingBottom: '120px' }}>
+        <main className="main" style={{ paddingTop: '16px', flex: 1, backgroundColor: 'var(--bg-default)' }}>
+           <div className="container" style={{ maxWidth: '1000px', margin: '0 auto', padding: '16px 20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', marginBottom: '12px' }}>
                  <button onClick={() => { window.history.pushState({}, '', '/'); setCurrentPath('/') }} style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', marginRight: '16px', color: 'var(--ink-strong)' }}>&larr;</button>
-                 <h2 style={{ margin: 0, fontSize: '28px', fontWeight: '900', color: 'var(--ink-strong)' }}>Community Wall</h2>
+                 <h2 style={{ margin: 0, fontSize: '26px', fontWeight: '900', color: 'var(--ink-strong)' }}>Reviews</h2>
               </div>
+           </div>
 
-              {/* ─── BANNER ─── */}
-              <div style={{ marginBottom: '32px', borderRadius: '20px', overflow: 'hidden', boxShadow: 'var(--shadow-card)' }}>
-                <img src="/insider-banner.png" alt="Community Wall Banner" style={{ width: '100%', display: 'block', objectFit: 'cover' }} />
-              </div>
+           {/* Phase 1: Write a Review right at the top */}
+           {renderReviewForm()}
 
-              <div style={{ marginBottom: '48px', overflow: 'hidden' }}>
-                <h3 style={{ fontSize: '22px', fontWeight: '800', marginBottom: '16px', color: 'var(--ink-strong)' }}>InsiderFam</h3>
-                <div className="marquee-container" style={{ display: 'flex', width: 'max-content', animation: 'marquee 40s linear infinite' }}>
-                  {[...['1.png', '2.png', '3.png', '4.png', '5.png', '6.png', '7.jpg', '8.png', '9.png', '10.png', '11.png', '12.png'], ...['1.png', '2.png', '3.png', '4.png', '5.png', '6.png', '7.jpg', '8.png', '9.png', '10.png', '11.png', '12.png']].map((img, index) => (
-                    <div key={`${img}-${index}`} style={{ flexShrink: 0, width: '220px', height: '330px', borderRadius: '16px', overflow: 'hidden', marginRight: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}>
-                      <img src={`/insiderfam/${img}`} alt="InsiderFam" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    </div>
-                  ))}
+           {/* Phase 2: All Reviews & Insider Gallery below */}
+           <div className="container" style={{ maxWidth: '1000px', margin: '28px auto 0', padding: '0 20px' }}>
+              <div style={{ marginBottom: '40px' }}>
+                <h3 style={{ fontSize: '22px', fontWeight: '800', marginBottom: '20px', color: 'var(--ink-strong)' }}>Customer Reviews ({combinedReviews.length})</h3>
+                <div className="reviews-page-grid">
+                    {combinedReviews.map((post, i) => renderCommunityWallCard(post, i))}
                 </div>
               </div>
 
-              <div style={{ marginBottom: '48px' }}>
+              <div style={{ marginBottom: '40px' }}>
                 <h3 style={{ fontSize: '22px', fontWeight: '800', marginBottom: '16px', color: 'var(--ink-strong)' }}>#UnfilteredFeedback</h3>
                 <div style={{ display: 'flex', gap: '16px', overflowX: 'auto', paddingBottom: '16px', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', snapType: 'x mandatory' }}>
                   {['1.png', '2.png', '3.png', '4.png', '5.png', '6.png', '7.png', '8.png', '9.png', '10.png', '11.png', '12.png', '13.png', '14.png', '15.png', '16.png', '17.png', '18.png'].map((img, index) => (
@@ -4691,15 +4971,17 @@ function App() {
                 </div>
               </div>
 
-              <div style={{ marginBottom: '48px' }}>
-                <h3 style={{ fontSize: '22px', fontWeight: '800', marginBottom: '24px', color: 'var(--ink-strong)' }}>Reviews</h3>
-                <div className="reviews-page-grid">
-                    {combinedReviews.map((post, i) => renderCommunityWallCard(post, i))}
+              <div style={{ marginBottom: '40px', overflow: 'hidden' }}>
+                <h3 style={{ fontSize: '22px', fontWeight: '800', marginBottom: '16px', color: 'var(--ink-strong)' }}>InsiderFam</h3>
+                <div className="marquee-container" style={{ display: 'flex', width: 'max-content', animation: 'marquee 40s linear infinite' }}>
+                  {[...['1.png', '2.png', '3.png', '4.png', '5.png', '6.png', '7.jpg', '8.png', '9.png', '10.png', '11.png', '12.png'], ...['1.png', '2.png', '3.png', '4.png', '5.png', '6.png', '7.jpg', '8.png', '9.png', '10.png', '11.png', '12.png']].map((img, index) => (
+                    <div key={`${img}-${index}`} style={{ flexShrink: 0, width: '220px', height: '330px', borderRadius: '16px', overflow: 'hidden', marginRight: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}>
+                      <img src={`/insiderfam/${img}`} alt="InsiderFam" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    </div>
+                  ))}
                 </div>
               </div>
            </div>
-           
-           {renderReviewForm()}
         </main>
       </div>
     )
@@ -4955,6 +5237,8 @@ function App() {
       { name: 'Tic Tac Toe', emoji: '❌', id: 'tic-tac-toe' },
       { name: 'Connect Four', emoji: '🔴', id: 'connect-four' },
       { name: 'Memory Match', emoji: '🃏', id: 'memory-match' },
+      { name: 'Solitaire', emoji: '♠️', id: 'solitaire' },
+      { name: 'Ludo', emoji: '🎲', id: 'ludo' },
     ]
 
     return (
@@ -5708,6 +5992,8 @@ function App() {
   if (currentPath === '/insider-games') {
     const games = [
       { name: 'Water Color Sort', emoji: '🧪', id: 'water-sort', desc: 'Sort colors into tubes until each tube holds one color!' },
+      { name: 'Solitaire', emoji: '♠️', id: 'solitaire', desc: 'Classic Klondike card sorting game — stack suits from Ace to King!' },
+      { name: 'Ludo', emoji: '🎲', id: 'ludo', desc: 'Roll dice, race your 4 tokens around the board, capture & reach Home!' },
       { name: 'Tic Tac Toe', emoji: '❌', id: 'tic-tac-toe', desc: 'Classic 3×3 grid. Beat the computer!' },
       { name: 'Connect Four', emoji: '🔴', id: 'connect-four', desc: 'Drop discs & connect 4 in a row!' },
       { name: 'Memory Match', emoji: '🃏', id: 'memory-match', desc: 'Flip cards & find matching pairs!' },
@@ -5715,13 +6001,13 @@ function App() {
     return (
       <div className="layout" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-secondary)' }}>
         <header style={{ backgroundColor: 'var(--bg-card)', borderBottom: '1px solid var(--border)', padding: '12px 20px', position: 'sticky', top: 0, zIndex: 10, display: 'flex', alignItems: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
-          <button onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }} style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', marginRight: '16px', color: 'var(--ink-strong)' }}>&larr;</button>
+          <button onClick={() => { window.history.pushState({}, '', '/explore'); setCurrentPath('/explore'); window.scrollTo(0, 0); }} style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', marginRight: '16px', color: 'var(--ink-strong)' }}>&larr;</button>
           <div style={{ flex: 1, textAlign: 'center' }}>
             <span style={{ fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)' }}>🎮 Insider Games</span>
           </div>
           <div style={{ width: '24px' }}></div>
         </header>
-        <main style={{ flex: 1, maxWidth: '600px', margin: '0 auto', width: '100%', padding: '20px 16px' }}>
+        <main style={{ flex: 1, maxWidth: '600px', margin: '0 auto', width: '100%', padding: '20px 16px 110px' }}>
           {games.map((g, i) => (
             <div key={i} onClick={() => { window.history.pushState({}, '', `/insider-game/${g.id}`); setCurrentPath(`/insider-game/${g.id}`); window.scrollTo(0, 0); }} style={{ background: 'var(--bg-card)', borderRadius: '16px', padding: '20px', marginBottom: '16px', boxShadow: 'var(--shadow-card)', border: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '16px' }}>
               <div style={{ width: '56px', height: '56px', borderRadius: '16px', background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '28px', flexShrink: 0 }}>{g.emoji}</div>
@@ -5743,6 +6029,8 @@ function App() {
 
     const gameConfig = {
       'water-sort': { title: '🧪 Water Color Sort', component: <WaterSortGame />, desc: 'Tap a tube to lift it, then tap another tube to pour. Matching top colors only, or pour into an empty tube. Fill each tube with a single color to win!' },
+      'solitaire': { title: '♠️ Solitaire', component: <SolitaireGame />, desc: 'Tap cards to select and move alternating colors descending in the tableau, or tap twice on top cards to send them up to the 4 Foundations!' },
+      'ludo': { title: '🎲 Ludo', component: <LudoGame />, desc: 'Tap Roll Dice to roll! Roll 6 to bring a token out of base or land on opponents to capture them back to base. First to get all 4 tokens Home wins!' },
       'tic-tac-toe': { title: '❌ Tic Tac Toe', component: <TicTacToeGame />, desc: 'Tap any empty square to place your X. Get three in a row (horizontal, vertical, or diagonal) before the computer does!' },
       'connect-four': { title: '🔴 Connect Four', component: <ConnectFourGame />, desc: 'Tap the ▼ arrow to drop your red disc into a column. Connect four discs in a row — horizontally, vertically, or diagonally — to win!' },
       'memory-match': { title: '🃏 Memory Match', component: <MemoryMatchGame />, desc: 'Tap two cards to flip them. If they match, they stay face up. Find all 8 pairs in as few moves as possible!' },
@@ -5757,8 +6045,10 @@ function App() {
             <div style={{ flex: 1, textAlign: 'center' }}><span style={{ fontSize: '18px', fontWeight: '800', color: 'var(--ink-strong)' }}>{game.title}</span></div>
             <div style={{ width: '24px' }}></div>
           </header>
-          <main style={{ flex: 1, maxWidth: '600px', margin: '0 auto', width: '100%', padding: '30px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px' }}>
-            {game.component}
+          <main style={{ flex: 1, maxWidth: '600px', margin: '0 auto', width: '100%', padding: '24px 16px 110px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px' }}>
+            <Suspense fallback={<div style={{ padding: '40px', fontWeight: '700', color: 'var(--ink-muted)' }}>Loading game...</div>}>
+              {game.component}
+            </Suspense>
             <div style={{ background: 'var(--bg-card)', borderRadius: '14px', padding: '14px 18px', border: '1px solid var(--border)', maxWidth: '320px', textAlign: 'center' }}>
               <div style={{ fontSize: '12px', fontWeight: '800', color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>How to Play</div>
               <div style={{ fontSize: '13px', color: 'var(--ink-muted)', lineHeight: '1.5' }}>{game.desc}</div>
@@ -5805,72 +6095,361 @@ function App() {
     )
   }
 
-  if (currentPath === '/stage-detail' && selectedEvent) {
+  if (currentPath === '/screening' || currentPath.startsWith('/screening/')) {
+    const activeScreening = screenings.find(s => String(s.id) === String(selectedScreeningId)) || screenings[0] || null
+    const playerInfo = getEmbeddableScreeningVideo(activeScreening?.video_url)
+
+    const sendScreeningComment = async (e) => {
+      e.preventDefault()
+      if (!activeScreening || !screeningCommentInput.trim()) return
+      if (!currentUser) { setShowAuthModal(true); return }
+      const text = screeningCommentInput.trim()
+      setScreeningCommentInput('')
+      try {
+        const res = await fetch(`${API_URL || ''}/api/screenings/${activeScreening.id}/comment`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            author: currentUser.name,
+            author_emoji: currentUser.emoji || '😎',
+            text
+          })
+        })
+        if (res.ok) fetchPublicScreenings()
+      } catch {}
+    }
+
+    const sendScreeningReaction = async (emoji) => {
+      if (!activeScreening) return
+      try {
+        const res = await fetch(`${API_URL || ''}/api/screenings/${activeScreening.id}/react`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emoji })
+        })
+        if (res.ok) fetchPublicScreenings()
+      } catch {}
+    }
+
+    const inviteToScreening = (scr) => {
+      if (!scr) return
+      const inviteUrl = `${window.location.origin}/?screening=${encodeURIComponent(scr.id)}`
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(inviteUrl).catch(() => {})
+      showWallToast('✓ Screening invite link copied!')
+      if (navigator.share) {
+        navigator.share({
+          title: `Watch "${scr.title}" Live on Caseily Screening`,
+          text: `Join our live Caseily video screening hosted by ${scr.host_name || 'Caseily'}!`,
+          url: inviteUrl
+        }).catch(() => {})
+      }
+    }
+
     return (
-      <div className="layout" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-default)' }}>
-        <header style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', background: 'var(--bg-card)', position: 'sticky', top: 0, zIndex: 10 }}>
-          <button onClick={() => { window.history.pushState({}, '', '/'); setCurrentPath('/'); window.scrollTo(0, 0); }} style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', marginRight: '16px', color: 'var(--ink-strong)' }}>&larr;</button>
-          <div style={{ fontWeight: '700', fontSize: '16px', color: 'var(--ink-strong)' }}>Stage</div>
+      <div className="layout" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-default)', paddingBottom: '110px' }}>
+        <header style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'linear-gradient(90deg, #0b1120 0%, #172554 60%, #1e3a8a 100%)', color: '#fff', position: 'sticky', top: 0, zIndex: 20 }}>
+          <button onClick={() => { setSelectedScreeningId(null); window.history.pushState({}, '', '/explore'); setCurrentPath('/explore'); window.scrollTo(0, 0); }} style={{ background: 'none', border: 'none', fontSize: '22px', cursor: 'pointer', color: '#fff' }}>&larr;</button>
+          <div style={{ fontWeight: '900', fontSize: '16px', letterSpacing: '0.2px' }}>🎥 Caseily Screening</div>
+          <button
+            type="button"
+            onClick={() => setScreeningRequestOpen(o => !o)}
+            style={{ background: 'rgba(255,255,255,0.16)', border: '1px solid rgba(255,255,255,0.28)', borderRadius: '999px', padding: '5px 11px', color: '#fff', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer' }}
+          >
+            + Host Video
+          </button>
         </header>
-        <main style={{ flex: 1, maxWidth: '800px', margin: '0 auto', width: '100%', padding: '24px 20px' }}>
-          <div style={{ background: 'var(--bg-card)', borderRadius: '24px', padding: '32px', boxShadow: '0 8px 30px rgba(0,0,0,0.08)', border: '1px solid #e2e8f0' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
-              <div style={{ width: '64px', height: '64px', borderRadius: '16px', background: 'linear-gradient(135deg, #ef4444, #f97316)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '28px' }}>🎙️</div>
-              <div>
-                <h1 style={{ margin: 0, fontSize: '28px', fontWeight: '900', color: 'var(--ink-strong)' }}>{selectedEvent.title}</h1>
-                <div style={{ fontSize: '16px', color: '#64748b', fontWeight: '600', marginTop: '4px' }}>{selectedEvent.date} at {selectedEvent.time}</div>
-              </div>
-            </div>
-            
-            <p style={{ fontSize: '18px', color: 'var(--ink-muted)', lineHeight: '1.6', marginBottom: '32px' }}>{selectedEvent.description}</p>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '16px', fontWeight: '700', color: '#1e3fd1', marginBottom: '40px', background: '#eff6ff', padding: '12px 16px', borderRadius: '12px', width: 'fit-content' }}>
-              <span>📍</span> {selectedEvent.location}
-            </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {selectedEvent.video_url ? (
-                <a href={selectedEvent.video_url} target="_blank" rel="noreferrer" style={{ width: '100%', padding: '20px', background: 'linear-gradient(135deg, #1d4ed8, #3b82f6)', color: '#fff', borderRadius: '16px', textDecoration: 'none', fontWeight: '800', fontSize: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', boxShadow: '0 10px 25px rgba(59, 130, 246, 0.4)', transition: 'transform 0.2s' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', background: '#ef4444', borderRadius: '50%', border: '2px solid #fff' }}></span> 
-                  Join Live Stage
-                </a>
-              ) : (
-                <div style={{ width: '100%', padding: '20px', background: '#f1f5f9', color: '#64748b', borderRadius: '16px', fontWeight: '800', fontSize: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
-                  <span>⏳</span> Link not available yet
-                </div>
-              )}
-              
-              <button 
-                onClick={() => {
-                  if (navigator.share) {
-                    navigator.share({ title: selectedEvent.title, text: `Join me at ${selectedEvent.title}!`, url: window.location.href })
-                  } else {
-                    navigator.clipboard.writeText(window.location.href);
-                    alert('Link copied to clipboard!');
+        <main style={{ flex: 1, maxWidth: '520px', margin: '0 auto', width: '100%', padding: '16px 14px', boxSizing: 'border-box' }}>
+          {screeningRequestOpen && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault()
+                if (!screeningRequestForm.title.trim() || !screeningRequestForm.video_url.trim()) return
+                setScreeningSubmitting(true)
+                try {
+                  const res = await fetch(`${API_URL || ''}/api/screenings/request`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      ...screeningRequestForm,
+                      host_name: screeningRequestForm.host_name.trim() || currentUser?.name || 'Guest Host'
+                    })
+                  })
+                  if (res.ok) {
+                    setScreeningRequestForm({ title: '', video_url: '', host_name: '', description: '' })
+                    setScreeningRequestOpen(false)
+                    showWallToast('✓ Screening request sent! Pending Admin approval')
+                    window.dispatchEvent(new Event('caseily_notifications_updated'))
                   }
-                }}
-                style={{ width: '100%', padding: '16px', background: 'transparent', border: '2px solid #3b82f6', color: '#3b82f6', borderRadius: '16px', fontWeight: '700', fontSize: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', cursor: 'pointer' }}
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
-                Share Link
+                } catch {}
+                setScreeningSubmitting(false)
+              }}
+              style={{ background: 'var(--bg-card)', border: '1.5px solid #1e3a8a', borderRadius: '20px', padding: '16px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}
+            >
+              <div style={{ fontSize: '14.5px', fontWeight: '800', color: 'var(--ink-strong)' }}>🎬 Request to Host a Screening</div>
+              <p style={{ margin: 0, fontSize: '12px', color: 'var(--ink-muted)' }}>Admin approves your video link before it goes live to everyone.</p>
+              <input type="text" required placeholder="Screening Title *" value={screeningRequestForm.title} onChange={e => setScreeningRequestForm(f => ({ ...f, title: e.target.value }))} style={{ padding: '10px 12px', borderRadius: '11px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
+              <input type="url" required placeholder="Video Link (YouTube, Vimeo, Drive, .mp4) *" value={screeningRequestForm.video_url} onChange={e => setScreeningRequestForm(f => ({ ...f, video_url: e.target.value }))} style={{ padding: '10px 12px', borderRadius: '11px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
+              <input type="text" placeholder={currentUser?.name || 'Your Host Name'} value={screeningRequestForm.host_name} onChange={e => setScreeningRequestForm(f => ({ ...f, host_name: e.target.value }))} style={{ padding: '10px 12px', borderRadius: '11px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
+              <button type="submit" disabled={screeningSubmitting} style={{ padding: '11px', borderRadius: '999px', background: '#172554', color: '#fff', fontWeight: '800', border: 'none', cursor: 'pointer', fontSize: '13.5px' }}>
+                {screeningSubmitting ? 'Sending...' : 'Submit for Admin Approval'}
               </button>
-            </div>
-          </div>
+            </form>
+          )}
 
-          <div style={{ background: 'var(--bg-card)', borderRadius: '24px', padding: '32px', boxShadow: '0 8px 30px rgba(0,0,0,0.08)', border: '1px solid #e2e8f0', marginTop: '24px', display: 'flex', flexDirection: 'column', height: '500px' }}>
-            <h2 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--ink-strong)', marginBottom: '16px' }}>Live Stage Chat</h2>
-            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', paddingRight: '12px', marginBottom: '16px' }}>
-              {stageMessages.length === 0 && <div style={{ textAlign: 'center', color: '#94a3b8', margin: 'auto' }}>No messages yet. Say hi!</div>}
-              {stageMessages.map(msg => (
-                <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', background: msg.author === currentUser?.name ? '#e0e7ff' : '#f1f5f9', alignSelf: msg.author === currentUser?.name ? 'flex-end' : 'flex-start', padding: '12px 16px', borderRadius: '16px', borderBottomRightRadius: msg.author === currentUser?.name ? 0 : '16px', borderBottomLeftRadius: msg.author === currentUser?.name ? '16px' : 0, maxWidth: '80%' }}>
-                  <span style={{ fontSize: '11px', fontWeight: '800', color: '#64748b', marginBottom: '4px' }}>{msg.author === 'Admin' ? 'CASEILYplus+' : msg.author}</span>
-                  <span style={{ fontSize: '14px', color: 'var(--ink-strong)' }}>{msg.content}</span>
-                </div>
+          {screenings.length > 1 && (
+            <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', marginBottom: '12px', scrollbarWidth: 'none' }}>
+              {screenings.map(scr => (
+                <button
+                  key={scr.id}
+                  type="button"
+                  onClick={() => setSelectedScreeningId(scr.id)}
+                  style={{
+                    padding: '7px 13px',
+                    borderRadius: '999px',
+                    border: activeScreening?.id === scr.id ? 'none' : '1px solid var(--border)',
+                    background: activeScreening?.id === scr.id ? '#172554' : 'var(--bg-card)',
+                    color: activeScreening?.id === scr.id ? '#fff' : 'var(--ink-strong)',
+                    fontSize: '12px',
+                    fontWeight: '700',
+                    whiteSpace: 'nowrap',
+                    cursor: 'pointer'
+                  }}
+                >
+                  🎬 {scr.title}
+                </button>
               ))}
             </div>
+          )}
+
+          {!activeScreening ? (
+            <div style={{ background: 'var(--bg-card)', borderRadius: '24px', padding: '32px 20px', textAlign: 'center', border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: '42px', marginBottom: '10px' }}>🎬</div>
+              <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontWeight: '900', color: 'var(--ink-strong)' }}>No Live Screening Right Now</h3>
+              <p style={{ margin: '0 0 16px', fontSize: '13.5px', color: 'var(--ink-muted)' }}>
+                Submit a video link above for admin approval, or wait for an admin-hosted live screening!
+              </p>
+              <button type="button" onClick={() => setScreeningRequestOpen(true)} style={{ padding: '11px 22px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontWeight: '800', cursor: 'pointer' }}>
+                + Request Screening
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {/* YouTube Live Style Video Stage */}
+              <div style={{ background: '#000', borderRadius: '20px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 14px 36px rgba(11,17,32,0.28)' }}>
+                <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', background: '#000' }}>
+                  {playerInfo.kind === 'iframe' ? (
+                    <iframe
+                      src={playerInfo.src}
+                      title={activeScreening.title}
+                      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                      allowFullScreen
+                      style={{ width: '100%', height: '100%', border: 'none' }}
+                    />
+                  ) : playerInfo.kind === 'video' ? (
+                    <video src={playerInfo.src} controls autoPlay playsInline style={{ width: '100%', height: '100%' }} />
+                  ) : (
+                    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff', padding: '16px', textAlign: 'center' }}>
+                      <div style={{ fontSize: '32px', marginBottom: '8px' }}>🎥</div>
+                      <div style={{ fontSize: '14px', fontWeight: '700', marginBottom: '12px' }}>{activeScreening.title}</div>
+                      <a href={activeScreening.video_url} target="_blank" rel="noopener noreferrer" style={{ padding: '10px 18px', borderRadius: '999px', background: '#ef4444', color: '#fff', fontWeight: '800', textDecoration: 'none', fontSize: '13px' }}>
+                        Watch Screening Stream ↗
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {/* Title, Host, LIVE Tag & Invite Share */}
+                <div style={{ padding: '12px 14px', background: '#0b1120', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                      <span style={{ background: '#ef4444', color: '#fff', fontSize: '9.5px', fontWeight: '900', padding: '2px 7px', borderRadius: '999px', letterSpacing: '0.4px' }}>● LIVE</span>
+                      <span style={{ fontSize: '14.5px', fontWeight: '800', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{activeScreening.title}</span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.72)', marginTop: '3px' }}>
+                      Hosted by <strong>{activeScreening.host_name || 'CASEILYplus+'}</strong>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => inviteToScreening(activeScreening)}
+                    style={{
+                      padding: '8px 13px',
+                      borderRadius: '999px',
+                      background: 'linear-gradient(135deg, #172554, #1e40af)',
+                      border: '1px solid rgba(255,255,255,0.28)',
+                      color: '#fff',
+                      fontSize: '12px',
+                      fontWeight: '800',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0
+                    }}
+                  >
+                    🔗 Invite Friends
+                  </button>
+                </div>
+              </div>
+
+              {/* YouTube Live Style Reactions Strip */}
+              <div style={{ background: 'var(--bg-card)', borderRadius: '18px', padding: '10px 12px', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                {['🔥', '❤️', '👏', '😂', '😮'].map(em => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => sendScreeningReaction(em)}
+                    style={{
+                      flex: 1,
+                      padding: '7px 4px',
+                      borderRadius: '12px',
+                      background: 'var(--bg-secondary)',
+                      border: '1px solid var(--border)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
+                      fontSize: '13px',
+                      fontWeight: '800',
+                      color: 'var(--ink-strong)'
+                    }}
+                  >
+                    <span style={{ fontSize: '16px' }}>{em}</span>
+                    <span>{activeScreening.reactions?.[em] || 0}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* YouTube Live Comments Stream */}
+              <div style={{ background: 'var(--bg-card)', borderRadius: '20px', padding: '14px', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '900', color: 'var(--ink-strong)' }}>
+                    Live Screening Chat ({(activeScreening.comments || []).length})
+                  </h3>
+                  <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: '800' }}>● Live Sync</span>
+                </div>
+
+                <div style={{ maxHeight: '280px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {(activeScreening.comments || []).length === 0 ? (
+                    <p style={{ margin: '12px 0', fontSize: '13px', color: 'var(--ink-muted)', textAlign: 'center' }}>
+                      No live comments yet — react or drop the first message!
+                    </p>
+                  ) : (
+                    (activeScreening.comments || []).map((c, idx) => (
+                      <div key={c.id || idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', background: 'var(--bg-secondary)', padding: '9px 11px', borderRadius: '13px' }}>
+                        <span style={{ fontSize: '18px', lineHeight: 1 }}>{c.author_emoji || '😎'}</span>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <span style={{ fontSize: '12.5px', fontWeight: '800', color: 'var(--ink-strong)', marginRight: '6px' }}>{c.author}</span>
+                          <span style={{ fontSize: '13px', color: 'var(--ink)' }}>{c.text}</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <form onSubmit={sendScreeningComment} style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
+                  <input
+                    type="text"
+                    value={screeningCommentInput}
+                    onChange={e => setScreeningCommentInput(e.target.value)}
+                    placeholder={currentUser ? 'Comment live...' : 'Sign in to comment live'}
+                    onClick={() => { if (!currentUser) setShowAuthModal(true) }}
+                    style={{ flex: 1, padding: '10px 14px', borderRadius: '999px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px', outline: 'none' }}
+                  />
+                  <button type="submit" style={{ padding: '0 16px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontWeight: '800', fontSize: '13px', cursor: 'pointer' }}>
+                    Send
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+    )
+  }
+
+  if (currentPath === '/stage-detail' && selectedEvent) {
+    return (
+      <div className="layout" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-default)', paddingBottom: '110px' }}>
+        <header style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'linear-gradient(90deg, #0b1120 0%, #172554 60%, #1e3a8a 100%)', color: '#fff', position: 'sticky', top: 0, zIndex: 10 }}>
+          <button onClick={() => { window.history.pushState({}, '', '/explore'); setCurrentPath('/explore'); window.scrollTo(0, 0); }} style={{ background: 'none', border: 'none', fontSize: '22px', cursor: 'pointer', color: '#fff' }}>&larr;</button>
+          <div style={{ fontWeight: '900', fontSize: '16px' }}>🎙️ Stage Lounge • Group Talk &amp; React</div>
+          <div style={{ width: '24px' }} />
+        </header>
+        <main style={{ flex: 1, maxWidth: '640px', margin: '0 auto', width: '100%', padding: '16px 14px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* Group Room Header */}
+          <div style={{ background: 'linear-gradient(135deg, #0b1120 0%, #172554 60%, #1e3a8a 100%)', borderRadius: '20px', padding: '16px', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+              <div style={{ width: '46px', height: '46px', borderRadius: '14px', background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0 }}>🎙️</div>
+              <div style={{ minWidth: 0 }}>
+                <h1 style={{ margin: 0, fontSize: '18px', fontWeight: '900', color: '#fff' }}>{selectedEvent.title}</h1>
+                <div style={{ fontSize: '12.5px', color: 'rgba(255,255,255,0.78)', marginTop: '2px' }}>
+                  Open Group Room • Talk, Chat &amp; Overall Reactions
+                </div>
+              </div>
+            </div>
+            <span style={{ background: '#16a34a', color: '#fff', fontSize: '10.5px', fontWeight: '900', padding: '4px 9px', borderRadius: '999px', flexShrink: 0 }}>● OPEN</span>
+          </div>
+
+          {/* Overall Group Reaction Bar */}
+          <div style={{ background: 'var(--bg-card)', borderRadius: '18px', padding: '10px 12px', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+            {['🔥', '❤️', '👏', '🙌', '🎉'].map(em => (
+              <button
+                key={em}
+                type="button"
+                onClick={() => handleStageReaction(em)}
+                style={{
+                  flex: 1,
+                  padding: '8px 4px',
+                  borderRadius: '12px',
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '5px',
+                  fontSize: '13px',
+                  fontWeight: '800',
+                  color: 'var(--ink-strong)'
+                }}
+              >
+                <span style={{ fontSize: '16px' }}>{em}</span>
+                <span>{stageReactions?.[em] || 0}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* General Group Room Chat */}
+          <div style={{ background: 'var(--bg-card)', borderRadius: '22px', padding: '16px', boxShadow: '0 8px 26px rgba(0,0,0,0.06)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', minHeight: '420px', maxHeight: '62vh' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <h2 style={{ fontSize: '16px', fontWeight: '900', color: 'var(--ink-strong)', margin: 0 }}>General Group Chat</h2>
+              <span style={{ fontSize: '11.5px', fontWeight: '700', color: 'var(--ink-muted)' }}>{stageMessages.length} messages</span>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', paddingRight: '4px', marginBottom: '12px' }}>
+              {stageMessages.length === 0 && <div style={{ textAlign: 'center', color: 'var(--ink-muted)', margin: 'auto', fontSize: '13.5px' }}>No messages yet — say hi to everyone in the group chat! 👋</div>}
+              {stageMessages.map(msg => {
+                const isMine = msg.author === currentUser?.name
+                return (
+                  <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', background: isMine ? '#172554' : 'var(--bg-secondary)', color: isMine ? '#fff' : 'var(--ink-strong)', alignSelf: isMine ? 'flex-end' : 'flex-start', padding: '10px 14px', borderRadius: '16px', borderBottomRightRadius: isMine ? 0 : '16px', borderBottomLeftRadius: isMine ? '16px' : 0, maxWidth: '82%' }}>
+                    <span style={{ fontSize: '11px', fontWeight: '800', color: isMine ? 'rgba(255,255,255,0.75)' : 'var(--ink-muted)', marginBottom: '3px' }}>
+                      {msg.author_emoji || '😎'} {msg.author === 'Admin' ? 'CASEILYplus+' : msg.author}
+                    </span>
+                    <span style={{ fontSize: '13.5px', lineHeight: 1.4 }}>{msg.content}</span>
+                  </div>
+                )
+              })}
+            </div>
             <form onSubmit={handleSendStageMessage} style={{ display: 'flex', gap: '8px' }}>
-              <input type="text" value={stageMessageInput} onChange={e => setStageMessageInput(e.target.value)} placeholder={currentUser ? "Chat here..." : "Log in to chat"} disabled={!currentUser} style={{ flex: 1, padding: '14px', borderRadius: '16px', border: '1px solid #cbd5e1', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
-              <button type="submit" disabled={!currentUser || !stageMessageInput.trim()} style={{ background: '#1e3fd1', color: '#fff', border: 'none', borderRadius: '16px', padding: '0 24px', fontWeight: '700', cursor: currentUser && stageMessageInput.trim() ? 'pointer' : 'not-allowed', opacity: currentUser && stageMessageInput.trim() ? 1 : 0.6 }}>Send</button>
+              <input
+                type="text"
+                value={stageMessageInput}
+                onChange={e => setStageMessageInput(e.target.value)}
+                onClick={() => { if (!currentUser) setShowAuthModal(true) }}
+                placeholder={currentUser ? 'Message everyone in Stage...' : 'Log in to join the group chat'}
+                style={{ flex: 1, padding: '11px 14px', borderRadius: '999px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px', outline: 'none' }}
+              />
+              <button type="submit" disabled={!currentUser || !stageMessageInput.trim()} style={{ background: '#172554', color: '#fff', border: 'none', borderRadius: '999px', padding: '0 20px', fontWeight: '800', fontSize: '13.5px', cursor: currentUser && stageMessageInput.trim() ? 'pointer' : 'not-allowed', opacity: currentUser && stageMessageInput.trim() ? 1 : 0.55 }}>Send</button>
             </form>
           </div>
         </main>
@@ -6651,7 +7230,7 @@ function App() {
                       Stage
                     </h3>
                     <p style={{ margin: '4px 0 12px', fontSize: '12px', color: 'var(--ink-muted)', lineHeight: 1.35, fontWeight: '600' }}>
-                      {liveEvents.length > 0 ? liveEvents[0].title : 'Open Stage · Tap to hang out & chat!'}
+                      {liveEvents.length > 0 ? liveEvents[0].title : 'Open Group Talk, Chat & React!'}
                     </p>
                     <button
                       type="button"
@@ -6757,37 +7336,73 @@ function App() {
                 </div>
               </div>
 
-              {/* ── BLOCK 4: QUICK PLAY GAMES STRIP (Copied from Explore Section) ── */}
-              <div className="apple-glass-card explore-block-3" style={{ borderRadius: '20px', padding: '14px 14px 12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '17px' }}>🎮</span>
-                    <span style={{ fontSize: '14.5px', fontWeight: '800', color: 'var(--ink-strong)' }}>Quick Play</span>
+              {/* ── BLOCK 4: VIDEO SCREENING SECTION (Admin Approved YouTube-Live Style Watch Party) ── */}
+              <div
+                className="apple-glass-card explore-block-3"
+                onClick={() => {
+                  if (screenings.length > 0) setSelectedScreeningId(screenings[0].id);
+                  window.history.pushState({}, '', '/screening');
+                  setCurrentPath('/screening');
+                  window.scrollTo(0, 0);
+                }}
+                style={{
+                  borderRadius: '22px',
+                  padding: '16px',
+                  cursor: 'pointer',
+                  background: theme === 'dark'
+                    ? 'linear-gradient(135deg, #0b1120 0%, #172554 100%)'
+                    : 'linear-gradient(135deg, #ffffff 0%, #eff6ff 100%)',
+                  border: '1.5px solid rgba(30, 58, 138, 0.25)',
+                  boxShadow: '0 10px 26px rgba(15, 23, 42, 0.08)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                    <div style={{
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '14px',
+                      background: 'linear-gradient(135deg, #0b1120, #1e3a8a)',
+                      color: '#fff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '20px',
+                      flexShrink: 0
+                    }}>
+                      🎥
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                        <span style={{ fontSize: '16px', fontWeight: '900', color: 'var(--ink-strong)' }}>Screening</span>
+                        {screenings.length > 0 && (
+                          <span style={{ fontSize: '9.5px', fontWeight: '900', padding: '2px 7px', borderRadius: '999px', background: '#ef4444', color: '#fff' }}>
+                            ● {screenings.length} LIVE
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--ink-muted)', fontWeight: '600', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {screenings.length > 0 ? `${screenings[0].title} • Watch, react & chat live` : 'Host & stream any video link live (admin approved)'}
+                      </div>
+                    </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => { window.history.pushState({}, '', '/insider-games'); setCurrentPath('/insider-games'); window.scrollTo(0, 0); }}
-                    style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '20px', padding: '5px 10px', color: 'var(--accent)', fontWeight: '700', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' }}
+                    style={{
+                      padding: '8px 13px',
+                      borderRadius: '999px',
+                      background: '#172554',
+                      color: '#fff',
+                      border: 'none',
+                      fontSize: '12px',
+                      fontWeight: '800',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0
+                    }}
                   >
-                    VIEW ALL <span style={{ fontSize: '13px' }}>›</span>
+                    {screenings.length > 0 ? 'Watch Live →' : 'Open →'}
                   </button>
-                </div>
-                <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', scrollbarWidth: 'none' }}>
-                  {[
-                    { name: 'Tic Tac Toe', emoji: '❌', id: 'tic-tac-toe' },
-                    { name: 'Connect Four', emoji: '🔴', id: 'connect-four' },
-                    { name: 'Memory Match', emoji: '🃏', id: 'memory-match' },
-                    { name: 'Water Sort', emoji: '🧪', id: 'water-sort' }
-                  ].map((g) => (
-                    <div
-                      key={g.id}
-                      onClick={() => { window.history.pushState({}, '', `/insider-game/${g.id}`); setCurrentPath(`/insider-game/${g.id}`); window.scrollTo(0, 0); }}
-                      style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', background: 'var(--bg-secondary)', borderRadius: '12px', padding: '8px 12px', border: '1px solid var(--border)', whiteSpace: 'nowrap', flexShrink: 0 }}
-                    >
-                      <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: 'var(--bg-card)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px' }}>{g.emoji}</div>
-                      <span style={{ fontSize: '12.5px', fontWeight: '700', color: 'var(--ink-strong)' }}>{g.name}</span>
-                    </div>
-                  ))}
                 </div>
               </div>
 
@@ -7040,16 +7655,31 @@ function App() {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', fontSize: '13.5px', fontWeight: '700' }}>
-                  <a
-                    href="tel:+919167788773"
-                    style={{ color: '#ffffff', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 10px', borderRadius: '11px', background: 'rgba(255,255,255,0.08)' }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '7px 10px', borderRadius: '11px', background: 'rgba(255,255,255,0.08)' }}>
+                    <a
+                      href="tel:+919167788773"
+                      style={{ color: '#ffffff', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                    >
                       <span>📞</span>
                       <span>9167788773</span>
-                    </span>
-                    <span style={{ fontSize: '12px', opacity: 0.8 }}>Call ↗</span>
-                  </a>
+                    </a>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <a
+                        href="tel:+919167788773"
+                        style={{ padding: '4px 9px', borderRadius: '999px', background: 'rgba(255,255,255,0.14)', color: '#fff', textDecoration: 'none', fontSize: '11.5px', fontWeight: '800' }}
+                      >
+                        Call ↗
+                      </a>
+                      <a
+                        href="https://wa.me/919167788773"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ padding: '4px 9px', borderRadius: '999px', background: '#16a34a', color: '#fff', textDecoration: 'none', fontSize: '11.5px', fontWeight: '800' }}
+                      >
+                        💬 Chat ↗
+                      </a>
+                    </div>
+                  </div>
                   <a
                     href="mailto:Caseilyretail@gmail.com"
                     style={{ color: '#ffffff', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '7px 10px', borderRadius: '11px', background: 'rgba(255,255,255,0.08)' }}
@@ -7100,9 +7730,9 @@ function App() {
                       href="https://aratt.ai/@caseilyplusstore"
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: '11px', background: 'rgba(147, 197, 253, 0.16)', border: '1px solid rgba(147, 197, 253, 0.35)', color: '#bfdbfe', textDecoration: 'none', fontSize: '12px', fontWeight: '800' }}
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', padding: '8px 10px', borderRadius: '11px', background: 'rgba(147, 197, 253, 0.16)', border: '1px solid rgba(147, 197, 253, 0.35)', color: '#bfdbfe', textDecoration: 'none', fontSize: '11.5px', fontWeight: '800' }}
                     >
-                      <span>💠 Arattai</span>
+                      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>💠 Arattai <span style={{ opacity: 0.9 }}>@caseilyplus</span></span>
                       <span>↗</span>
                     </a>
                     <a
@@ -7244,24 +7874,53 @@ function App() {
           }
 
           const displayName = currentUser.name || 'Caseily Member';
+          const userEmoji = currentUser.emoji || '😎';
           const handleText = '@' + (currentUser.username || displayName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'member');
           const userPostsCount = insidersPosts.filter(p => (p.author || '').toLowerCase() === displayName.toLowerCase()).length;
           const userFollowers = currentUser.followers || '2.4K';
           const userOrders = currentUser.ordersCount ?? '18';
 
-          const saveProfileChanges = (e) => {
+          const saveProfileChanges = async (e) => {
             e.preventDefault();
             const nextName = profileEditDraft.name.trim() || displayName;
             const nextUsername = profileEditDraft.username.trim().replace(/^@/, '') || handleText.slice(1);
+            const nextEmoji = profileEditDraft.emoji || userEmoji;
             const parsedDevices = profileEditDraft.devicesText
               .split(',')
               .map(d => d.trim())
               .filter(Boolean);
-            setCurrentUser(prev => prev ? { ...prev, name: nextName, username: nextUsername } : prev);
+
+            const updatedPayload = {
+              id: currentUser.id,
+              phone: currentUser.phone,
+              name: nextName,
+              username: nextUsername,
+              emoji: nextEmoji,
+              email: profileEditDraft.email,
+              phone_brand: profileEditDraft.phone_brand,
+              phone_model: profileEditDraft.phone_model,
+              location: profileEditDraft.location,
+              instagram_id: profileEditDraft.instagram_id
+            };
+
+            setCurrentUser(prev => prev ? { ...prev, ...updatedPayload } : prev);
             if (parsedDevices.length > 0) {
               setProfileDevices(parsedDevices);
               try { localStorage.setItem('caseily_profile_devices', JSON.stringify(parsedDevices)); } catch {}
             }
+
+            try {
+              const res = await fetch(`${API_URL || ''}/api/auth/profile`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updatedPayload)
+              });
+              if (res.ok) {
+                const fresh = await res.json();
+                setCurrentUser(fresh);
+                showWallToast('✓ Profile updated!');
+              }
+            } catch {}
             setActiveProfileSheet(null);
           };
 
@@ -7335,55 +7994,68 @@ function App() {
                       color: '#ffffff'
                     }}
                   >
-                    {/* Illustrated User Avatar */}
+                    {/* Emoji Profile Avatar */}
                     <div
+                      onClick={() => {
+                        setProfileEditDraft({
+                          name: displayName,
+                          username: handleText.slice(1),
+                          emoji: userEmoji,
+                          email: currentUser.email || '',
+                          phone_brand: currentUser.phone_brand || '',
+                          phone_model: currentUser.phone_model || '',
+                          location: currentUser.location || '',
+                          instagram_id: currentUser.instagram_id || '',
+                          devicesText: profileDevices.join(', ')
+                        });
+                        setActiveProfileSheet('edit');
+                      }}
+                      title="Tap to change profile emoji"
                       style={{
                         width: '62px',
                         height: '62px',
                         borderRadius: '50%',
-                        border: '2.5px solid #ffffff',
+                        border: '2.5px solid #22c55e',
                         background: 'linear-gradient(180deg, #1e3a8a 0%, #0f172a 100%)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         flexShrink: 0,
-                        overflow: 'hidden',
-                        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.22)'
+                        fontSize: '30px',
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 14px rgba(15, 23, 42, 0.35)'
                       }}
                     >
-                      <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
-                        <circle cx="24" cy="18" r="9.5" fill="#fed7aa" />
-                        <path d="M14.5 16.5c0-6 4.2-10 9.5-10s9.5 4 9.5 10c-2-2.2-5-3-9.5-3s-7.5.8-9.5 3z" fill="#0f172a" />
-                        <path d="M9 44c1.5-8.5 7-13 15-13s13.5 4.5 15 13H9z" fill="#1e3a8a" />
-                      </svg>
+                      {userEmoji}
                     </div>
 
-                    {/* Name + Verified + Handle */}
+                    {/* Name + Green Verified Tick + Handle */}
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <h2 style={{ margin: 0, fontSize: '17.5px', fontWeight: '800', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {displayName}
                         </h2>
                         <span
                           title="Verified Insider"
                           style={{
-                            width: '16px',
-                            height: '16px',
+                            width: '18px',
+                            height: '18px',
                             borderRadius: '50%',
-                            background: '#ffffff',
-                            color: '#2563eb',
+                            background: '#22c55e',
+                            color: '#ffffff',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            fontSize: '10px',
+                            fontSize: '11px',
                             fontWeight: '900',
-                            flexShrink: 0
+                            flexShrink: 0,
+                            boxShadow: '0 0 0 2px rgba(255,255,255,0.22)'
                           }}
                         >
                           ✓
                         </span>
                       </div>
-                      <div style={{ fontSize: '12.5px', color: 'rgba(255, 255, 255, 0.9)', fontWeight: '500', marginTop: '2px' }}>
+                      <div style={{ fontSize: '12.5px', color: 'rgba(255, 255, 255, 0.9)', fontWeight: '600', marginTop: '2px' }}>
                         {handleText}
                       </div>
                     </div>
@@ -7395,6 +8067,12 @@ function App() {
                         setProfileEditDraft({
                           name: displayName,
                           username: handleText.slice(1),
+                          emoji: userEmoji,
+                          email: currentUser.email || '',
+                          phone_brand: currentUser.phone_brand || '',
+                          phone_model: currentUser.phone_model || '',
+                          location: currentUser.location || '',
+                          instagram_id: currentUser.instagram_id || '',
                           devicesText: profileDevices.join(', ')
                         });
                         setActiveProfileSheet('edit');
@@ -7447,8 +8125,26 @@ function App() {
                   </div>
                 </div>
 
-                {/* ── MY SETUP & DEVICES ── */}
+                {/* ── MEMBER INFO & DEVICES ── */}
                 <div className="explore-block-2" style={{ marginBottom: '18px' }}>
+                  {(currentUser.email || currentUser.phone_brand || currentUser.phone_model || currentUser.location || currentUser.instagram_id) && (
+                    <div style={{ background: 'var(--bg-card)', borderRadius: '18px', padding: '12px 14px', border: '1px solid var(--border)', marginBottom: '12px', display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '12px', fontWeight: '700', color: 'var(--ink-strong)' }}>
+                      {(currentUser.phone_brand || currentUser.phone_model) && (
+                        <span style={{ padding: '4px 10px', borderRadius: '999px', background: 'var(--bg-secondary)' }}>
+                          📱 {[currentUser.phone_brand, currentUser.phone_model].filter(Boolean).join(' ')}
+                        </span>
+                      )}
+                      {currentUser.location && (
+                        <span style={{ padding: '4px 10px', borderRadius: '999px', background: 'var(--bg-secondary)' }}>📍 {currentUser.location}</span>
+                      )}
+                      {currentUser.instagram_id && (
+                        <span style={{ padding: '4px 10px', borderRadius: '999px', background: 'var(--bg-secondary)' }}>📸 @{currentUser.instagram_id}</span>
+                      )}
+                      {currentUser.email && (
+                        <span style={{ padding: '4px 10px', borderRadius: '999px', background: 'var(--bg-secondary)' }}>✉️ {currentUser.email}</span>
+                      )}
+                    </div>
+                  )}
                   <h3 style={{ margin: '0 0 10px 2px', fontSize: '15px', fontWeight: '800', color: 'var(--ink-strong)' }}>
                     My Setup &amp; Devices
                   </h3>
@@ -7701,33 +8397,47 @@ function App() {
                     }}
                   >
                     {activeProfileSheet === 'edit' && (
-                      <form onSubmit={saveProfileChanges} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <form onSubmit={saveProfileChanges} style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '72vh', overflowY: 'auto' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)' }}>Edit Profile &amp; Devices</h3>
+                          <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', color: 'var(--ink-strong)' }}>Edit Profile &amp; Emoji</h3>
                           <button type="button" onClick={() => setActiveProfileSheet(null)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: 'var(--ink-muted)' }}>✕</button>
                         </div>
-                        <input
-                          type="text"
-                          value={profileEditDraft.name}
-                          onChange={e => setProfileEditDraft(d => ({ ...d, name: e.target.value }))}
-                          placeholder="Display name"
-                          style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '14px' }}
-                        />
-                        <input
-                          type="text"
-                          value={profileEditDraft.username}
-                          onChange={e => setProfileEditDraft(d => ({ ...d, username: e.target.value }))}
-                          placeholder="Username handle"
-                          style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '14px' }}
-                        />
-                        <input
-                          type="text"
-                          value={profileEditDraft.devicesText}
-                          onChange={e => setProfileEditDraft(d => ({ ...d, devicesText: e.target.value }))}
-                          placeholder="Devices (comma separated)"
-                          style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '14px' }}
-                        />
-                        <button type="submit" style={{ padding: '11px', borderRadius: '999px', background: '#1d4ed8', color: '#fff', fontWeight: '800', fontSize: '14px', border: 'none', cursor: 'pointer' }}>Save Changes</button>
+                        <div>
+                          <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--ink-muted)', marginBottom: '6px' }}>Select Profile Emoji</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                            {PROFILE_EMOJIS.map(em => (
+                              <button
+                                key={em}
+                                type="button"
+                                onClick={() => setProfileEditDraft(d => ({ ...d, emoji: em }))}
+                                style={{
+                                  width: '36px',
+                                  height: '36px',
+                                  borderRadius: '10px',
+                                  border: profileEditDraft.emoji === em ? '2px solid #22c55e' : '1px solid var(--border)',
+                                  background: profileEditDraft.emoji === em ? 'rgba(34, 197, 94, 0.14)' : 'var(--bg-secondary)',
+                                  fontSize: '18px',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {em}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <input type="text" value={profileEditDraft.name} onChange={e => setProfileEditDraft(d => ({ ...d, name: e.target.value }))} placeholder="Display name" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
+                        <input type="text" value={profileEditDraft.username} onChange={e => setProfileEditDraft(d => ({ ...d, username: e.target.value }))} placeholder="User ID (@handle)" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
+                        <input type="email" value={profileEditDraft.email} onChange={e => setProfileEditDraft(d => ({ ...d, email: e.target.value }))} placeholder="Email ID" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                          <input type="text" value={profileEditDraft.phone_brand} onChange={e => setProfileEditDraft(d => ({ ...d, phone_brand: e.target.value }))} placeholder="Phone Company (e.g. Apple)" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13px' }} />
+                          <input type="text" value={profileEditDraft.phone_model} onChange={e => setProfileEditDraft(d => ({ ...d, phone_model: e.target.value }))} placeholder="Phone Model (e.g. 16 Pro)" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13px' }} />
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                          <input type="text" value={profileEditDraft.location} onChange={e => setProfileEditDraft(d => ({ ...d, location: e.target.value }))} placeholder="Location / City" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13px' }} />
+                          <input type="text" value={profileEditDraft.instagram_id} onChange={e => setProfileEditDraft(d => ({ ...d, instagram_id: e.target.value }))} placeholder="Instagram ID" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13px' }} />
+                        </div>
+                        <input type="text" value={profileEditDraft.devicesText} onChange={e => setProfileEditDraft(d => ({ ...d, devicesText: e.target.value }))} placeholder="Devices (comma separated)" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
+                        <button type="submit" style={{ padding: '11px', borderRadius: '999px', background: '#172554', color: '#fff', fontWeight: '800', fontSize: '14px', border: 'none', cursor: 'pointer' }}>Save Profile Updates</button>
                       </form>
                     )}
 
@@ -9054,13 +9764,13 @@ function App() {
 
       {/* ─── MINIMIZED TACTILE DARK-BLUE FLOATING BOTTOM NAVBAR (Always Visible Like Instagram) ─── */}
       {(() => {
-        const explorePaths = ['/explore', '/join-rooms', '/insider-games', '/claim-drops', '/stage-detail'];
+        const explorePaths = ['/explore', '/join-rooms', '/insider-games', '/claim-drops', '/stage-detail', '/screening'];
         const hubPaths = ['/hub', '/insiders', '/reviews', '/review-detail', '/shop', '/deal-detail', '/news', '/news-detail', '/track-order', '/bulk-order', '/events', '/creators-club', '/social-welfare', '/loyalty-points', '/exclusive-drops'];
         const activeNavIdx = (currentPath === '/profile' || showAuthModal || shortcutMenuOpen)
           ? 4
           : hubPaths.includes(currentPath)
             ? 3
-            : (explorePaths.includes(currentPath) || currentPath.startsWith('/insider-room/') || currentPath.startsWith('/insider-game/'))
+            : (explorePaths.includes(currentPath) || currentPath.startsWith('/insider-room/') || currentPath.startsWith('/insider-game/') || currentPath.startsWith('/screening/'))
               ? 2
               : currentPath === '/reels'
                 ? 1
@@ -9345,26 +10055,28 @@ function App() {
                   <div
                     aria-label={currentUser.name || 'User profile'}
                     style={{
-                      width: '17.5px',
-                      height: '17.5px',
+                      width: '18.5px',
+                      height: '18.5px',
                       borderRadius: '50%',
                       background: activeNavIdx === 4
                         ? 'rgba(255, 255, 255, 0.24)'
-                        : 'linear-gradient(135deg, #0b1120 0%, #1e3a8a 100%)',
+                        : currentUser.emoji
+                          ? 'rgba(34, 197, 94, 0.14)'
+                          : 'linear-gradient(135deg, #0b1120 0%, #1e3a8a 100%)',
                       border: activeNavIdx === 4
                         ? '1.5px solid rgba(255, 255, 255, 0.96)'
-                        : '1.4px solid rgba(255, 255, 255, 0.85)',
+                        : '1.5px solid #22c55e',
                       color: '#ffffff',
-                      fontSize: '9.5px',
+                      fontSize: currentUser.emoji ? '11px' : '9.5px',
                       fontWeight: '800',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       lineHeight: 1,
-                      boxShadow: activeNavIdx === 4 ? 'none' : '0 2px 6px rgba(15, 23, 42, 0.28)'
+                      boxShadow: activeNavIdx === 4 ? 'none' : '0 2px 6px rgba(15, 23, 42, 0.24)'
                     }}
                   >
-                    {(currentUser.name || currentUser.phone || 'U').trim().charAt(0).toUpperCase()}
+                    {currentUser.emoji || (currentUser.name || currentUser.phone || 'U').trim().charAt(0).toUpperCase()}
                   </div>
                 ) : (
                   <svg width="16.5" height="16.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -9576,21 +10288,60 @@ function App() {
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '70vh', overflowY: 'auto' }}>
                 {authNotice && <div style={{ color: '#065f46', fontSize: '13.5px', textAlign: 'center', background: '#d1fae5', padding: '10px 12px', borderRadius: '10px', fontWeight: '600', lineHeight: 1.4 }}>{authNotice}</div>}
                 {authError && <div style={{ color: '#ef4444', fontSize: '14px', textAlign: 'center', background: '#fee2e2', padding: '8px', borderRadius: '8px' }}>{authError}</div>}
                 
                 {authMode === 'signup' && (
-                  <input type="text" placeholder="Full Name" required value={authForm.name} onChange={e => setAuthForm(f => ({...f, name: e.target.value}))} style={{ padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '15px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                  <>
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--ink-muted)', marginBottom: '6px' }}>Select Profile Emoji</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {PROFILE_EMOJIS.map(em => (
+                          <button
+                            key={em}
+                            type="button"
+                            onClick={() => setAuthForm(f => ({ ...f, emoji: em }))}
+                            style={{
+                              width: '34px',
+                              height: '34px',
+                              borderRadius: '10px',
+                              border: (authForm.emoji || '😎') === em ? '2px solid #22c55e' : '1px solid var(--border)',
+                              background: (authForm.emoji || '😎') === em ? 'rgba(34, 197, 94, 0.14)' : 'var(--bg-secondary)',
+                              fontSize: '17px',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {em}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input type="text" placeholder="Create Your User ID (e.g. caseily_fan) *" required value={authForm.username} onChange={e => setAuthForm(f => ({ ...f, username: e.target.value }))} style={{ padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                    <input type="text" placeholder="Full Name *" required value={authForm.name} onChange={e => setAuthForm(f => ({ ...f, name: e.target.value }))} style={{ padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                    <input type="email" placeholder="Email ID *" required value={authForm.email} onChange={e => setAuthForm(f => ({ ...f, email: e.target.value }))} style={{ padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                  </>
                 )}
-                <input type="tel" placeholder="Phone Number" required value={authForm.phone} onChange={e => setAuthForm(f => ({...f, phone: e.target.value}))} style={{ padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '15px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
-                <input type="password" placeholder="Password" required value={authForm.password} onChange={e => setAuthForm(f => ({...f, password: e.target.value}))} style={{ padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '15px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                <input type={authMode === 'signup' ? 'tel' : 'text'} placeholder={authMode === 'signup' ? 'Phone Number *' : 'Phone Number or User ID'} required value={authForm.phone} onChange={e => setAuthForm(f => ({ ...f, phone: e.target.value }))} style={{ padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                {authMode === 'signup' && (
+                  <>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      <input type="text" placeholder="Phone Company *" required value={authForm.phone_brand} onChange={e => setAuthForm(f => ({ ...f, phone_brand: e.target.value }))} style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '13.5px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                      <input type="text" placeholder="Phone Model *" required value={authForm.phone_model} onChange={e => setAuthForm(f => ({ ...f, phone_model: e.target.value }))} style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '13.5px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      <input type="text" placeholder="Location / City *" required value={authForm.location} onChange={e => setAuthForm(f => ({ ...f, location: e.target.value }))} style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '13.5px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                      <input type="text" placeholder="Instagram ID" value={authForm.instagram_id} onChange={e => setAuthForm(f => ({ ...f, instagram_id: e.target.value }))} style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '13.5px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                    </div>
+                  </>
+                )}
+                <input type="password" placeholder="Password *" required value={authForm.password} onChange={e => setAuthForm(f => ({ ...f, password: e.target.value }))} style={{ padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
                 
-                <button type="submit" style={{ width: '100%', padding: '12px', borderRadius: '12px', background: 'var(--accent)', color: '#fff', fontWeight: '800', border: 'none', cursor: 'pointer', marginTop: '8px' }}>
-                  {authMode === 'login' ? 'Log In' : 'Request Sign Up'}
+                <button type="submit" style={{ width: '100%', padding: '12px', borderRadius: '12px', background: '#172554', color: '#fff', fontWeight: '800', border: 'none', cursor: 'pointer', marginTop: '4px' }}>
+                  {authMode === 'login' ? 'Log In' : 'Create Account'}
                 </button>
                 
-                <div style={{ textAlign: 'center', fontSize: '14px', color: 'var(--ink-muted)', marginTop: '8px' }}>
+                <div style={{ textAlign: 'center', fontSize: '14px', color: 'var(--ink-muted)', marginTop: '6px' }}>
                   {authMode === 'login' ? "Don't have an account? " : "Already have an account? "}
                   <button type="button" onClick={() => { setAuthMode(authMode === 'login' ? 'signup' : 'login'); setAuthError(''); setAuthNotice(''); }} style={{ background: 'none', border: 'none', color: 'var(--accent)', fontWeight: '700', cursor: 'pointer', padding: 0 }}>
                     {authMode === 'login' ? 'Sign Up' : 'Log In'}

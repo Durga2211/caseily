@@ -96,6 +96,10 @@ async def delete_event(event_id: str, _=Depends(_require_admin)):
 class StageMessage(BaseModel):
     author: str
     content: str
+    author_emoji: Optional[str] = "😎"
+
+STAGE_REACTIONS_FALLBACK: dict[str, dict[str, int]] = {}
+
 
 @router.get("/events/{event_id}/messages")
 async def get_stage_messages(event_id: str):
@@ -107,6 +111,7 @@ async def get_stage_messages(event_id: str):
         messages.append({
             "id": doc.get("id"),
             "author": doc.get("author"),
+            "author_emoji": doc.get("author_emoji", "😎"),
             "content": doc.get("content"),
             "created_at": doc.get("created_at")
         })
@@ -121,8 +126,45 @@ async def add_stage_message(event_id: str, message: StageMessage):
         "id": msg_id,
         "event_id": event_id,
         "author": message.author,
+        "author_emoji": (message.author_emoji or "😎")[:8],
         "content": message.content,
         "created_at": datetime.now().isoformat()
     }
     stage_messages_collection.insert_one(new_msg)
+    new_msg.pop("_id", None)
     return new_msg
+
+
+@router.get("/events/{event_id}/reactions")
+async def get_stage_reactions(event_id: str):
+    base = {"🔥": 0, "❤️": 0, "👏": 0, "🙌": 0, "🎉": 0}
+    if stage_messages_collection is not None:
+        try:
+            doc = stage_messages_collection.find_one({"id": f"reactions_{event_id}"})
+            if doc and isinstance(doc.get("counts"), dict):
+                return {"reactions": {**base, **doc["counts"]}}
+        except Exception:
+            pass
+    return {"reactions": STAGE_REACTIONS_FALLBACK.get(event_id, base)}
+
+
+@router.post("/events/{event_id}/react")
+async def react_on_stage(event_id: str, payload: dict):
+    emoji = str(payload.get("emoji") or "🔥")[:8]
+    base = {"🔥": 0, "❤️": 0, "👏": 0, "🙌": 0, "🎉": 0}
+    if emoji not in base:
+        emoji = "🔥"
+    if stage_messages_collection is not None:
+        try:
+            stage_messages_collection.update_one(
+                {"id": f"reactions_{event_id}"},
+                {"$inc": {f"counts.{emoji}": 1}},
+                upsert=True,
+            )
+            doc = stage_messages_collection.find_one({"id": f"reactions_{event_id}"})
+            return {"reactions": {**base, **(doc.get("counts") if doc else {})}}
+        except Exception:
+            pass
+    counts = STAGE_REACTIONS_FALLBACK.setdefault(event_id, dict(base))
+    counts[emoji] = counts.get(emoji, 0) + 1
+    return {"reactions": counts}

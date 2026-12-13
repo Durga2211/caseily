@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import StreamingResponse
-from .routers import tracking, reviews, insiders, reels, chat, notifications, news, auth, drops, events, games, stories, suggestions
+from .routers import tracking, reviews, insiders, reels, chat, notifications, news, auth, drops, events, games, stories, suggestions, screenings
 from .db import fs
 import gridfs
 
@@ -29,6 +29,7 @@ app.include_router(events.router, prefix="/api")
 app.include_router(games.router)
 app.include_router(stories.router)
 app.include_router(suggestions.router)
+app.include_router(screenings.router)
 
 import os
 import mimetypes

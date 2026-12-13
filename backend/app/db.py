@@ -29,6 +29,7 @@ if MONGO_URI:
     stories_collection = db["stories"]
     settings_collection = db["settings"]
     suggestions_collection = db["suggestions"]
+    screenings_collection = db["screenings"]
 else:
     print("WARNING: MONGO_URI not found in environment. Database connection will fail.")
     client = None
@@ -48,3 +49,4 @@ else:
     stories_collection = None
     settings_collection = None
     suggestions_collection = None
+    screenings_collection = None

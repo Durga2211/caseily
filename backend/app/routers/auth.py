@@ -30,11 +30,31 @@ class UserCreate(BaseModel):
     name: str
     phone: str
     password: str
+    emoji: Optional[str] = "😎"
+    username: Optional[str] = ""
+    email: Optional[str] = ""
+    phone_brand: Optional[str] = ""
+    phone_model: Optional[str] = ""
+    location: Optional[str] = ""
+    instagram_id: Optional[str] = ""
 
 
 class UserLogin(BaseModel):
-    phone: str
+    phone: str  # Accepts either phone number or User ID (@username)
     password: str
+
+
+class ProfileUpdate(BaseModel):
+    id: Optional[str] = None
+    phone: Optional[str] = None
+    name: Optional[str] = None
+    emoji: Optional[str] = None
+    username: Optional[str] = None
+    email: Optional[str] = None
+    phone_brand: Optional[str] = None
+    phone_model: Optional[str] = None
+    location: Optional[str] = None
+    instagram_id: Optional[str] = None
 
 
 class UserStatusUpdate(BaseModel):
@@ -53,6 +73,13 @@ class UserResponse(BaseModel):
     created_at: str
     status: str = "pending"
     posts_count: Optional[int] = 0
+    emoji: Optional[str] = "😎"
+    username: Optional[str] = ""
+    email: Optional[str] = ""
+    phone_brand: Optional[str] = ""
+    phone_model: Optional[str] = ""
+    location: Optional[str] = ""
+    instagram_id: Optional[str] = ""
 
 
 def _cleanup_post_media(post_doc: dict):
@@ -74,12 +101,22 @@ async def signup(user: UserCreate):
 
     clean_phone = (user.phone or "").strip()
     clean_name = (user.name or "").strip()
+    clean_username = (user.username or "").strip().lstrip("@").lower()
+    clean_email = (user.email or "").strip()
+    clean_brand = (user.phone_brand or "").strip()
+    clean_model = (user.phone_model or "").strip()
+    clean_location = (user.location or "").strip()
+    clean_insta = (user.instagram_id or "").strip().lstrip("@")
+    clean_emoji = (user.emoji or "😎").strip()[:8] or "😎"
+
     if not clean_name or not clean_phone or not user.password:
         raise HTTPException(status_code=400, detail="Name, phone, and password are required")
 
-    existing_user = users_collection.find_one({"phone": clean_phone})
-    if existing_user:
+    if users_collection.find_one({"phone": clean_phone}):
         raise HTTPException(status_code=400, detail="Phone number already registered")
+
+    if clean_username and users_collection.find_one({"username": clean_username}):
+        raise HTTPException(status_code=400, detail="User ID is already taken. Please choose another.")
 
     user_id = str(uuid.uuid4())
     new_user = {
@@ -87,6 +124,13 @@ async def signup(user: UserCreate):
         "name": clean_name,
         "phone": clean_phone,
         "password": user.password,
+        "emoji": clean_emoji,
+        "username": clean_username,
+        "email": clean_email,
+        "phone_brand": clean_brand,
+        "phone_model": clean_model,
+        "location": clean_location,
+        "instagram_id": clean_insta,
         "status": "pending",  # Admin must approve before user can log in
         "created_at": datetime.now().isoformat(),
     }
@@ -95,11 +139,11 @@ async def signup(user: UserCreate):
 
     publish_notification(
         title="New Sign-Up Request",
-        text=f"{clean_name} requested access to Caseily Insider",
+        text=f"{clean_emoji} {clean_name} (@{clean_username or clean_phone}) requested access",
         category="auth",
         route="/admin",
         actor=clean_name,
-        icon="✨",
+        icon=clean_emoji,
     )
 
     return UserResponse(
@@ -109,6 +153,13 @@ async def signup(user: UserCreate):
         created_at=new_user["created_at"],
         status="pending",
         posts_count=0,
+        emoji=clean_emoji,
+        username=clean_username,
+        email=clean_email,
+        phone_brand=clean_brand,
+        phone_model=clean_model,
+        location=clean_location,
+        instagram_id=clean_insta,
     )
 
 
@@ -117,11 +168,14 @@ async def login(user: UserLogin):
     if users_collection is None:
         raise HTTPException(status_code=500, detail="Database not configured")
 
-    clean_phone = (user.phone or "").strip()
-    db_user = users_collection.find_one({"phone": clean_phone})
+    clean_identifier = (user.phone or "").strip()
+    clean_handle = clean_identifier.lstrip("@").lower()
+    db_user = users_collection.find_one(
+        {"$or": [{"phone": clean_identifier}, {"username": clean_handle}]}
+    )
 
     if not db_user or db_user.get("password") != user.password:
-        raise HTTPException(status_code=401, detail="Invalid phone number or password")
+        raise HTTPException(status_code=401, detail="Invalid phone / User ID or password")
 
     user_status = db_user.get("status", "pending")
     if user_status == "rejected":
@@ -136,21 +190,88 @@ async def login(user: UserLogin):
         )
 
     member_name = db_user.get("name", "Member")
+    member_emoji = db_user.get("emoji") or "😎"
     publish_notification(
         title="Member Signed In",
-        text=f"{member_name} logged into Caseily Insider",
+        text=f"{member_emoji} {member_name} logged into Caseily Insider",
         category="auth",
         route="/",
         actor=member_name,
-        icon="👋",
+        icon=member_emoji,
     )
 
     return UserResponse(
         id=str(db_user.get("id", db_user.get("_id", ""))),
-        name=db_user.get("name", "Member"),
-        phone=db_user.get("phone", clean_phone),
+        name=member_name,
+        phone=db_user.get("phone", clean_identifier),
         created_at=db_user.get("created_at", ""),
         status="approved",
+        emoji=member_emoji,
+        username=db_user.get("username", ""),
+        email=db_user.get("email", ""),
+        phone_brand=db_user.get("phone_brand", ""),
+        phone_model=db_user.get("phone_model", ""),
+        location=db_user.get("location", ""),
+        instagram_id=db_user.get("instagram_id", ""),
+    )
+
+
+@router.put("/profile", response_model=UserResponse)
+async def update_own_profile(payload: ProfileUpdate):
+    """Allow existing signed-in users to update their emoji, User ID, and profile fields."""
+    if users_collection is None:
+        raise HTTPException(status_code=500, detail="Database not configured")
+
+    query = None
+    if payload.id:
+        query = {"id": payload.id}
+    elif payload.phone:
+        query = {"phone": payload.phone}
+    if not query:
+        raise HTTPException(status_code=400, detail="User identifier required")
+
+    db_user = users_collection.find_one(query)
+    if not db_user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    updates = {"updated_at": datetime.now().isoformat()}
+    if payload.name is not None and payload.name.strip():
+        updates["name"] = payload.name.strip()[:80]
+    if payload.emoji is not None and payload.emoji.strip():
+        updates["emoji"] = payload.emoji.strip()[:8]
+    if payload.username is not None:
+        next_handle = payload.username.strip().lstrip("@").lower()
+        if next_handle:
+            existing_other = users_collection.find_one({"username": next_handle, "id": {"$ne": db_user.get("id")}})
+            if existing_other:
+                raise HTTPException(status_code=400, detail="User ID is already taken")
+        updates["username"] = next_handle
+    if payload.email is not None:
+        updates["email"] = payload.email.strip()[:120]
+    if payload.phone_brand is not None:
+        updates["phone_brand"] = payload.phone_brand.strip()[:60]
+    if payload.phone_model is not None:
+        updates["phone_model"] = payload.phone_model.strip()[:80]
+    if payload.location is not None:
+        updates["location"] = payload.location.strip()[:100]
+    if payload.instagram_id is not None:
+        updates["instagram_id"] = payload.instagram_id.strip().lstrip("@")[:80]
+
+    users_collection.update_one(query, {"$set": updates})
+    fresh = users_collection.find_one(query)
+    return UserResponse(
+        id=str(fresh.get("id", fresh.get("_id", ""))),
+        name=fresh.get("name", "Member"),
+        phone=fresh.get("phone", ""),
+        created_at=fresh.get("created_at", ""),
+        status=fresh.get("status", "approved"),
+        emoji=fresh.get("emoji") or "😎",
+        username=fresh.get("username", ""),
+        email=fresh.get("email", ""),
+        phone_brand=fresh.get("phone_brand", ""),
+        phone_model=fresh.get("phone_model", ""),
+        location=fresh.get("location", ""),
+        instagram_id=fresh.get("instagram_id", ""),
     )
 
 
@@ -205,6 +326,13 @@ async def get_users(_: bool = Depends(_require_admin)):
                     created_at=doc.get("created_at", ""),
                     status=doc.get("status", "pending"),
                     posts_count=p_count,
+                    emoji=doc.get("emoji") or "😎",
+                    username=doc.get("username", ""),
+                    email=doc.get("email", ""),
+                    phone_brand=doc.get("phone_brand", ""),
+                    phone_model=doc.get("phone_model", ""),
+                    location=doc.get("location", ""),
+                    instagram_id=doc.get("instagram_id", ""),
                 )
             )
     except Exception as e:
