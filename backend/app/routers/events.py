@@ -5,6 +5,7 @@ from datetime import datetime
 from app.db import events_collection, stage_messages_collection
 import uuid
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from .notifications import publish_notification
 
 router = APIRouter()
 
@@ -72,6 +73,15 @@ async def create_event(event: EventCreate, _=Depends(_require_admin)):
         "created_at": datetime.now().isoformat()
     }
     events_collection.insert_one(new_event)
+    publish_notification(
+        title="New Live Stage Event",
+        text=f"{event.title} • {event.date}".strip(" •"),
+        category="event",
+        route="/explore",
+        thumbnail=event.banner_url or None,
+        actor="CASEILY Stage",
+        icon="🎙️",
+    )
     return EventResponse(**new_event)
 
 @router.delete("/admin/events/{event_id}")

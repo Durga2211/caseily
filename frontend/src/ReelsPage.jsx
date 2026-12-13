@@ -8,6 +8,7 @@ export default function ReelsPage({ allReels = [], onClose, API_URL }) {
   const [comments, setComments] = useState({})
   const [commentText, setCommentText] = useState('')
   const [showDesc, setShowDesc] = useState(false)
+  const [expandedCaptions, setExpandedCaptions] = useState({})
   const [muted, setMuted] = useState(true) // Start muted so all browsers permit instant autoplay
   const [paused, setPaused] = useState({})
   const [buffering, setBuffering] = useState({})
@@ -353,8 +354,8 @@ export default function ReelsPage({ allReels = [], onClose, API_URL }) {
       {/* Top Header Overlay */}
       <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '70px', background: 'linear-gradient(to bottom, rgba(0,0,0,0.7), transparent)', zIndex: 30, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', pointerEvents: 'none' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'auto' }}>
-          <span style={{ color: '#fff', fontWeight: '800', fontSize: '18px', letterSpacing: '-0.3px', textShadow: '0 2px 4px rgba(0,0,0,0.8)' }}>
-            Caseily Reels
+          <span style={{ color: '#fff', fontWeight: '900', fontSize: '18px', letterSpacing: '0.6px', textTransform: 'uppercase', textShadow: '0 2px 4px rgba(0,0,0,0.8)' }}>
+            SPOTLIGHT
           </span>
         </div>
 
@@ -598,7 +599,7 @@ export default function ReelsPage({ allReels = [], onClose, API_URL }) {
               <div style={{
                 position: 'absolute',
                 right: '12px',
-                bottom: '120px',
+                bottom: '142px',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -717,7 +718,7 @@ export default function ReelsPage({ allReels = [], onClose, API_URL }) {
               {/* Bottom Caption Overlay */}
               <div style={{
                 position: 'absolute',
-                bottom: '12px',
+                bottom: '66px',
                 left: '0',
                 right: '80px',
                 padding: '0 16px 20px',
@@ -772,10 +773,58 @@ export default function ReelsPage({ allReels = [], onClose, API_URL }) {
                     </span>
                   </div>
 
-                  {/* Caption */}
-                  <div style={{ color: '#fff', fontSize: '13px', lineHeight: '1.45', marginBottom: '8px', textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}>
-                    {reel.text}
-                  </div>
+                  {/* Instagram-style Collapsible Caption */}
+                  {(() => {
+                    const captionText = (reel.text || '').trim()
+                    if (!captionText) return null
+                    const isLong = captionText.length > 72 || captionText.includes('\n')
+                    const isExpanded = !!expandedCaptions[reel.id]
+                    const previewText = isLong
+                      ? captionText.replace(/\s+/g, ' ').slice(0, 72).trimEnd()
+                      : captionText
+
+                    return (
+                      <div
+                        role={isLong ? 'button' : undefined}
+                        tabIndex={isLong ? 0 : undefined}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (isLong) {
+                            setExpandedCaptions(prev => ({ ...prev, [reel.id]: !prev[reel.id] }))
+                          }
+                        }}
+                        style={{
+                          color: '#fff',
+                          fontSize: '13px',
+                          lineHeight: '1.45',
+                          marginBottom: '8px',
+                          textShadow: '0 1px 4px rgba(0,0,0,0.65)',
+                          cursor: isLong ? 'pointer' : 'default',
+                          maxHeight: isExpanded ? '34vh' : 'none',
+                          overflowY: isExpanded ? 'auto' : 'visible',
+                          wordBreak: 'break-word'
+                        }}
+                      >
+                        {isExpanded || !isLong ? (
+                          <>
+                            <span style={{ whiteSpace: 'pre-line' }}>{captionText}</span>
+                            {isLong && (
+                              <span style={{ color: 'rgba(255,255,255,0.78)', fontWeight: '700', marginLeft: '6px', fontSize: '12px' }}>
+                                less
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <span>{previewText}... </span>
+                            <span style={{ color: 'rgba(255,255,255,0.82)', fontWeight: '700', fontSize: '12.5px' }}>
+                              more
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    )
+                  })()}
 
                   {/* Audio Track */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

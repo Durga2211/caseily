@@ -8,6 +8,7 @@ import os
 import time
 from datetime import datetime
 from ..db import reels_collection, fs
+from .notifications import publish_notification
 
 # Cloudinary configuration
 CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME")
@@ -188,6 +189,15 @@ async def create_reel(
         }
         reels_collection.insert_one(reel)
         reel.pop("_id", None)
+        publish_notification(
+            title="New Reel Uploaded",
+            text=caption[:110] or "Watch the latest Caseily Reel",
+            category="reel",
+            route="/reels",
+            thumbnail=thumbnail_url,
+            actor="CASEILYplus+",
+            icon="🎬",
+        )
         return {"message": "Reel published successfully", "reel": reel}
 
     # 2. Multipart form fallback: Direct video upload via server
@@ -267,6 +277,15 @@ async def create_reel(
     }
     reels_collection.insert_one(reel)
     reel.pop("_id", None)
+    publish_notification(
+        title="New Reel Uploaded",
+        text=caption[:110] or "Watch the latest Caseily Reel",
+        category="reel",
+        route="/reels",
+        thumbnail=thumbnail_url,
+        actor="CASEILYplus+",
+        icon="🎬",
+    )
     return {"message": "Reel uploaded successfully", "reel": reel}
 
 

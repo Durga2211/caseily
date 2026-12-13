@@ -7,6 +7,7 @@ import io
 from datetime import datetime
 from ..db import stories_collection, settings_collection, fs
 from ..image_utils import upload_to_s3
+from .notifications import publish_notification
 
 router = APIRouter(prefix="/api", tags=["stories"])
 
@@ -245,6 +246,16 @@ async def create_story(
 
     stories_collection.insert_one(story_doc)
     story_doc.pop("_id", None)
+    thumb = cover_ref if (isinstance(cover_ref, str) and cover_ref) else (slide_refs[0] if slide_refs else None)
+    publish_notification(
+        title="New Spotlight Story",
+        text=f"{clean_label} — tap to view full-screen story",
+        category="story",
+        route="/",
+        thumbnail=thumb if (thumb and not str(thumb).lower().endswith((".mp4", ".webm", ".mov"))) else None,
+        actor="CASEILYplus+",
+        icon=clean_emoji or "📸",
+    )
     return {"success": True, "story": story_doc}
 
 
@@ -284,6 +295,16 @@ async def append_story_slides(
         },
     )
     updated = stories_collection.find_one({"id": story_id}, {"_id": 0})
+    thumb = new_refs[0] if new_refs else None
+    publish_notification(
+        title="Story Updated",
+        text=f"New slide added to {existing.get('label', 'Spotlight Story')}",
+        category="story",
+        route="/",
+        thumbnail=thumb if (thumb and not str(thumb).lower().endswith((".mp4", ".webm", ".mov"))) else None,
+        actor="CASEILYplus+",
+        icon=existing.get("emoji") or "📸",
+    )
     return {"success": True, "story": updated}
 
 

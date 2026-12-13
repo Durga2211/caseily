@@ -21,14 +21,14 @@
   --text-on-primary: #ffffff;
   --text-on-secondary: #0f172a;
 
-  --accent: #1e5fd1;
-  --accent-light: #3FA9F5;
-  --accent-hover: #3b82f6;
-  --accent-glow: rgba(30, 95, 209, 0.25);
-  --accent-gradient: linear-gradient(135deg, var(--accent-light), var(--accent));
+  --accent: #1e3a8a;
+  --accent-light: #1e40af;
+  --accent-hover: #172554;
+  --accent-glow: rgba(23, 37, 84, 0.35);
+  --accent-gradient: linear-gradient(135deg, #0f172a, #1e3a8a);
   
   --teal: #0d9488;
-  --blue: #0284c7;
+  --blue: #1e3a8a;
   --green: #16a34a;
   --red: #dc2626;
   --amber: #d97706;
@@ -82,7 +82,12 @@
 }
 /* ─── GLOBAL RESET ─── */
 * { margin: 0; padding: 0; box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+body, button, input, textarea, select {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 a { color: inherit; text-decoration: none; }
 
 /* ─── NEW SYSTEM CLASSES ─── */
@@ -579,7 +584,7 @@ body { top: 0px !important; }
 
 .hero-heading .accent {
   color: var(--accent);
-  background: linear-gradient(135deg, var(--accent), #0284c7);
+  background: linear-gradient(135deg, #172554, #1e3a8a);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -1323,7 +1328,7 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 }
 
 .splash-logo {
-  font-family: "Space Grotesk", "Poppins", sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 4rem;
   font-weight: 900;
   color: #F5F1EA; /* Warm cream */
@@ -1426,7 +1431,7 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
   overflow: hidden;
   transition: all 0.4s ease-out;
   color: white;
-  font-family: 'Inter', sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
 .splash-v2.fade-out {
@@ -1474,7 +1479,7 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 }
 
 .splash-v2-wordmark {
-  font-family: 'Poppins', 'Circular', 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: clamp(4rem, 12vw, 8rem);
   font-weight: 800;
   line-height: 1;
@@ -1959,25 +1964,21 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
    APPLE GLASS LAYOUT & QUICK LINKS BAR
    ═══════════════════════════════════════════════════════════════ */
 .hero-search-input::placeholder {
+  color: #64748b;
+}
+
+[data-theme="dark"] .hero-search-input::placeholder {
   color: rgba(255, 255, 255, 0.72);
 }
 
 .apple-glass-sheet {
-  background: radial-gradient(circle at 12% 8%, rgba(59, 130, 246, 0.08), transparent 40%),
-              radial-gradient(circle at 88% 18%, rgba(99, 102, 241, 0.07), transparent 45%),
-              linear-gradient(180deg, rgba(248, 250, 252, 0.94) 0%, rgba(241, 245, 249, 0.97) 100%);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border-top: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.16);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 42%, #f1f5f9 100%);
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.12);
 }
 
 [data-theme="dark"] .apple-glass-sheet {
-  background: radial-gradient(circle at 12% 8%, rgba(59, 130, 246, 0.12), transparent 40%),
-              radial-gradient(circle at 88% 18%, rgba(99, 102, 241, 0.1), transparent 45%),
-              linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(11, 17, 32, 0.98) 100%);
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+  box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.45);
 }
 
 .apple-glass-card {
@@ -2188,18 +2189,18 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
   margin: 0;
 }
 .cw-show-all {
-  color: #2563eb;
+  color: #1e3a8a;
   font-weight: 700;
   font-size: 14px;
   text-decoration: none;
   cursor: pointer;
-  background: rgba(37, 99, 235, 0.08);
+  background: rgba(30, 58, 138, 0.1);
   padding: 6px 14px;
   border-radius: 100px;
   transition: all 0.2s ease;
 }
 .cw-show-all:hover {
-  background: rgba(37, 99, 235, 0.15);
+  background: rgba(30, 58, 138, 0.18);
   transform: translateX(2px);
 }
 
@@ -2611,6 +2612,50 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
   transform: translateY(-1.5px);
 }
 
+.bottom-nav-tactile-shell {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 245, 249, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 20px 44px rgba(15, 23, 42, 0.16),
+    0 6px 14px rgba(15, 23, 42, 0.08),
+    inset 0 1.5px 1px rgba(255, 255, 255, 1);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+[data-theme="dark"] .bottom-nav-tactile-shell {
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.94) 0%, rgba(15, 23, 42, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.52),
+    0 6px 14px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.bottom-nav-recessed-well {
+  background: linear-gradient(180deg, #e2e8f0 0%, #eef2f7 52%, #f8fafc 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(15, 23, 42, 0.10),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.92);
+}
+
+[data-theme="dark"] .bottom-nav-recessed-well {
+  background: linear-gradient(180deg, rgba(7, 11, 22, 0.88) 0%, rgba(15, 23, 42, 0.82) 100%);
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.55),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.06);
+}
+
+.apple-glass-nav-pill {
+  background: linear-gradient(180deg, #1e3a8a 0%, #172554 56%, #0b1120 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 6px 16px rgba(11, 17, 32, 0.45),
+    0 2px 5px rgba(23, 37, 84, 0.32),
+    inset 0 1px 1px rgba(255, 255, 255, 0.28),
+    inset 0 -2px 5px rgba(2, 6, 23, 0.45);
+}
+
 .explore-page-enter {
   animation: exploreSheetIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -2641,27 +2686,27 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 }
 
 .explore-stage-card {
-  background: linear-gradient(155deg, rgba(199, 210, 254, 0.45) 0%, rgba(165, 243, 252, 0.72) 52%, rgba(153, 246, 228, 0.78) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 10px 26px rgba(14, 116, 144, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background: linear-gradient(155deg, rgba(23, 37, 84, 0.09) 0%, rgba(30, 58, 138, 0.14) 55%, rgba(15, 23, 42, 0.12) 100%);
+  border: 1px solid rgba(30, 58, 138, 0.18);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 [data-theme="dark"] .explore-stage-card {
-  background: linear-gradient(155deg, rgba(30, 58, 138, 0.48) 0%, rgba(15, 118, 110, 0.42) 100%);
-  border: 1px solid rgba(165, 243, 252, 0.18);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: linear-gradient(155deg, rgba(11, 17, 32, 0.72) 0%, rgba(23, 37, 84, 0.65) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .explore-games-card {
-  background: linear-gradient(155deg, rgba(186, 230, 253, 0.72) 0%, rgba(199, 210, 254, 0.74) 55%, rgba(221, 214, 254, 0.82) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 10px 26px rgba(79, 70, 229, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.08) 0%, rgba(30, 58, 138, 0.14) 55%, rgba(23, 37, 84, 0.12) 100%);
+  border: 1px solid rgba(30, 58, 138, 0.18);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 [data-theme="dark"] .explore-games-card {
-  background: linear-gradient(155deg, rgba(30, 64, 175, 0.45) 0%, rgba(91, 33, 182, 0.42) 100%);
-  border: 1px solid rgba(199, 210, 254, 0.18);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: linear-gradient(155deg, rgba(23, 37, 84, 0.7) 0%, rgba(30, 58, 138, 0.52) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2679,5 +2724,77 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
   .apple-glass-nav-pill,
   .home-post-card {
     transition: none !important;
+  }
+}
+
+/* ─── IPHONE-STYLE LIVE PUSH NOTIFICATION BANNER ─── */
+@keyframes iosNotifDrop {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -120%, 0) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(-50%, 6px, 0) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+@keyframes iosNotifDismiss {
+  from {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-50%, -115%, 0) scale(0.94);
+  }
+}
+
+.ios-notif-banner {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  width: min(92vw, 386px);
+  z-index: 1000005;
+  border-radius: 24px;
+  padding: 11px 13px 8px;
+  box-sizing: border-box;
+  cursor: pointer;
+  user-select: none;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 22px 48px rgba(15, 23, 42, 0.22),
+    0 6px 16px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  animation: iosNotifDrop 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  color: #0f172a;
+}
+
+.ios-notif-banner.ios-notif-banner-dark {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 24px 52px rgba(0, 0, 0, 0.55),
+    0 8px 20px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+}
+
+.ios-notif-banner.ios-notif-exit {
+  animation: iosNotifDismiss 0.24s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-notif-banner,
+  .ios-notif-banner.ios-notif-exit {
+    animation: none !important;
   }
 }

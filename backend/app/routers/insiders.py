@@ -6,6 +6,7 @@ import os
 from datetime import datetime
 from ..db import insiders_collection, fs, vip_requests_collection
 from pydantic import BaseModel
+from .notifications import publish_notification
 
 router = APIRouter(prefix="/api", tags=["insiders"])
 
@@ -70,6 +71,14 @@ async def add_comment(post_id: str, request: Request):
     
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Post not found")
+    publish_notification(
+        title=f"{author} commented",
+        text=f"\"{str(text).strip()[:100]}\"",
+        category="comment",
+        route="/",
+        actor=str(author),
+        icon="💭",
+    )
     return {"success": True, "comment": new_comment}
 
 
@@ -124,6 +133,16 @@ async def public_create_insider_post(
     if insiders_collection is not None:
         insiders_collection.insert_one(post)
     post.pop("_id", None)
+
+    publish_notification(
+        title=f"{clean_author} posted",
+        text=clean_content[:110] or "Shared a new photo on Community Wall",
+        category="post",
+        route="/",
+        thumbnail=f"/uploads/{image_filenames[0]}" if image_filenames else None,
+        actor=clean_author,
+        icon="💬",
+    )
 
     return {"success": True, "message": "Post created successfully!", "post": post}
 
@@ -295,20 +314,61 @@ async def create_insider_post(
         insiders_collection.insert_one(post)
     post.pop("_id", None)
 
+    publish_notification(
+        title="CASEILYplus+ Posted",
+        text=content.strip()[:110] or "New update on Community Wall",
+        category="post",
+        route="/",
+        thumbnail=f"/uploads/{image_filenames[0]}" if image_filenames else None,
+        actor="CASEILYplus+",
+        icon="📢",
+    )
+
     return {"success": True, "message": "Post created successfully!", "post": post}
 
 
 @router.delete("/admin/insiders/{post_id}")
 async def delete_insider_post(post_id: str, auth: bool = Depends(_require_admin)):
-    """Delete a post (Admin only)."""
+    """Delete a post (Admin only) and clean up associated GridFS media."""
     if insiders_collection is None:
         raise HTTPException(status_code=500, detail="Database not configured")
-        
+
+    existing = insiders_collection.find_one({"id": post_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    if fs is not None:
+        for img_name in existing.get("images") or []:
+            if isinstance(img_name, str) and not img_name.startswith("http"):
+                try:
+                    for gfile in fs.find({"filename": img_name}):
+                        fs.delete(gfile._id)
+                except Exception:
+                    pass
+
     result = insiders_collection.delete_one({"id": post_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Post not found")
-        
+
     return {"success": True, "message": "Post deleted successfully!"}
+
+
+@router.delete("/admin/insiders/{post_id}/comments/{comment_id}")
+async def delete_insider_comment(
+    post_id: str, comment_id: str, auth: bool = Depends(_require_admin)
+):
+    """Delete an individual comment on a post (Admin only)."""
+    if insiders_collection is None:
+        raise HTTPException(status_code=500, detail="Database not configured")
+
+    result = insiders_collection.update_one(
+        {"id": post_id},
+        {"$pull": {"comments": {"id": comment_id}}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    return {"success": True, "message": "Comment deleted successfully!"}
 
 @router.post("/insiders/{post_id}/vote")
 async def vote_poll(post_id: str, request: Request):

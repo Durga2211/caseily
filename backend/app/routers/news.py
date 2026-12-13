@@ -7,6 +7,7 @@ from datetime import datetime
 from ..db import news_collection
 from ..image_utils import process_and_upload_image
 from .reviews import _require_admin
+from .notifications import publish_notification
 
 router = APIRouter(prefix="/api", tags=["news"])
 
@@ -97,6 +98,18 @@ async def create_news(
         save_local_db(news_list)
         
     article.pop("_id", None)
+    thumb = None
+    if photo_filename:
+        thumb = photo_filename if str(photo_filename).startswith("http") else f"/uploads/{photo_filename}"
+    publish_notification(
+        title="New Techblog & News",
+        text=title.strip()[:110],
+        category="news",
+        route="/news",
+        thumbnail=thumb,
+        actor="CASEILY News",
+        icon="📰",
+    )
     return {"success": True, "message": "Article created successfully", "article": article}
 
 @router.delete("/admin/news/{news_id}")

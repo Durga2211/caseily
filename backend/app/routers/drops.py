@@ -4,6 +4,7 @@ from bson import ObjectId
 from ..db import drops_collection, fs
 from ..image_utils import process_and_upload_image
 import mimetypes
+from .notifications import publish_notification
 
 router = APIRouter(prefix="/api")
 
@@ -72,6 +73,18 @@ async def create_drop(
     
     result = drops_collection.insert_one(drop_doc)
     drop_doc["_id"] = str(result.inserted_id)
+    thumb = None
+    if image_filename:
+        thumb = image_filename if str(image_filename).startswith("http") else f"/uploads/{image_filename}"
+    publish_notification(
+        title="New Exclusive Drop",
+        text=f"{title or 'Limited Drop'} • {price}".strip(" •"),
+        category="drop",
+        route="/claim-drops",
+        thumbnail=thumb,
+        actor="CASEILY Drops",
+        icon="⚡",
+    )
     return drop_doc
 
 @router.delete("/admin/drops/{drop_id}")
