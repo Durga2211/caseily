@@ -2794,7 +2794,29 @@ footer { padding: 48px 0; text-align: center; font-size: 14px; font-weight: 500;
 
 @media (prefers-reduced-motion: reduce) {
   .ios-notif-banner,
-  .ios-notif-banner.ios-notif-exit {
+  .ios-notif-banner.ios-notif-exit,
+  .hub-offer-pill {
     animation: none !important;
   }
+}
+
+/* ─── HUB HEADER ANIMATED OFFER PILL ─── */
+@keyframes hubOfferFloat {
+  0%, 100% {
+    transform: translateY(0px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.2);
+  }
+  50% {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px rgba(250, 204, 21, 0.22), 0 0 0 1px rgba(250, 204, 21, 0.45);
+  }
+}
+
+.hub-offer-pill {
+  animation: hubOfferFloat 3s ease-in-out infinite;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.hub-offer-pill:active {
+  transform: scale(0.96);
 }

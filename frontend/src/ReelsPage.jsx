@@ -858,21 +858,22 @@ export default function ReelsPage({ allReels = [], onClose, API_URL }) {
         })}
       </div>
 
-      {/* Comments Drawer */}
+      {/* Comments Drawer (Positioned cleanly above minimized bottom navbar) */}
       {showComments && currentReel && (
         <div style={{
           position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          maxHeight: '60vh',
+          bottom: '76px',
+          left: '8px',
+          right: '8px',
+          maxHeight: '56vh',
           background: '#0f172a',
           color: '#fff',
-          borderRadius: '24px 24px 0 0',
+          borderRadius: '22px',
+          border: '1px solid rgba(255,255,255,0.14)',
           zIndex: 40,
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '0 -8px 30px rgba(0,0,0,0.5)',
+          boxShadow: '0 -8px 34px rgba(0,0,0,0.6)',
           animation: 'slideUp 0.25s ease'
         }}>
           <div style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>

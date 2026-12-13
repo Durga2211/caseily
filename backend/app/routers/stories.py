@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Depends
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Depends, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from typing import List
 import uuid
@@ -331,3 +331,88 @@ async def delete_story(story_id: str, _: bool = Depends(_require_admin)):
         raise HTTPException(status_code=404, detail="Story not found")
 
     return {"success": True, "deleted_id": story_id}
+
+
+@router.delete("/admin/stories/{story_id}/slides")
+async def delete_story_slide(
+    story_id: str,
+    slide_index: int = Query(..., ge=0),
+    _: bool = Depends(_require_admin),
+):
+    """Remove a single slide image/video from a Spotlight story highlight by index."""
+    if stories_collection is None:
+        raise HTTPException(status_code=500, detail="Database not configured")
+
+    existing = stories_collection.find_one({"id": story_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Story not found")
+
+    slides = list(existing.get("stories") or [])
+    if slide_index >= len(slides):
+        raise HTTPException(status_code=404, detail="Slide index out of range")
+
+    removed_ref = slides.pop(slide_index)
+    gridfs_files = list(existing.get("gridfs_files") or [])
+
+    if isinstance(removed_ref, str) and removed_ref.startswith("/api/stories/media/"):
+        fname = removed_ref.rsplit("/", 1)[-1]
+        if fname in gridfs_files:
+            gridfs_files.remove(fname)
+        if fs is not None:
+            try:
+                for grid_file in fs.find({"filename": fname}):
+                    fs.delete(grid_file._id)
+            except Exception as exc:
+                print("GridFS slide cleanup warning:", exc)
+
+    stories_collection.update_one(
+        {"id": story_id},
+        {"$set": {"stories": slides, "gridfs_files": gridfs_files}},
+    )
+    updated = stories_collection.find_one({"id": story_id}, {"_id": 0})
+    return {"success": True, "story": updated}
+
+
+@router.put("/admin/stories/{story_id}/cover")
+async def update_story_cover(
+    story_id: str,
+    cover: UploadFile = File(...),
+    _: bool = Depends(_require_admin),
+):
+    """Update a Spotlight story highlight's cover image (Instagram Highlights style)."""
+    if stories_collection is None:
+        raise HTTPException(status_code=500, detail="Database not configured")
+
+    existing = stories_collection.find_one({"id": story_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Story not found")
+
+    if not cover or not cover.filename or not (cover.content_type or "").startswith("image/"):
+        raise HTTPException(status_code=400, detail="Cover file must be an image")
+
+    stored_ref, gfs_name = await _store_media_file(cover, f"{story_id}_cover_{uuid.uuid4().hex[:6]}")
+    if not stored_ref:
+        raise HTTPException(status_code=500, detail="Failed to store cover image")
+
+    gridfs_files = list(existing.get("gridfs_files") or [])
+    old_cover = existing.get("cover") or ""
+    if isinstance(old_cover, str) and old_cover.startswith("/api/stories/media/"):
+        old_fname = old_cover.rsplit("/", 1)[-1]
+        if old_fname in gridfs_files:
+            gridfs_files.remove(old_fname)
+        if fs is not None:
+            try:
+                for grid_file in fs.find({"filename": old_fname}):
+                    fs.delete(grid_file._id)
+            except Exception as exc:
+                print("GridFS old cover cleanup warning:", exc)
+
+    if gfs_name:
+        gridfs_files.append(gfs_name)
+
+    stories_collection.update_one(
+        {"id": story_id},
+        {"$set": {"cover": stored_ref, "gridfs_files": gridfs_files}},
+    )
+    updated = stories_collection.find_one({"id": story_id}, {"_id": 0})
+    return {"success": True, "story": updated}

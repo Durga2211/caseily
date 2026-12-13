@@ -163,10 +163,16 @@ function StoryViewer({ highlight, onClose }) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [progress, setProgress] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
+  const [replyText, setReplyText] = useState('')
+  const [replyFocused, setReplyFocused] = useState(false)
+  const [storyMuted, setStoryMuted] = useState(false)
+  const [storyVolume, setStoryVolume] = useState(0.85)
+  const [showVolumeBar, setShowVolumeBar] = useState(false)
+  const [slideDurationMs, setSlideDurationMs] = useState(4000)
+  const storyVideoRef = useRef(null)
   const timerRef = useRef(null)
   const startTimeRef = useRef(null)
   const elapsedRef = useRef(0)
-  const DURATION = 4000 // 4 seconds per story
 
   // Lock body scroll when open
   useEffect(() => {
@@ -176,13 +182,13 @@ function StoryViewer({ highlight, onClose }) {
 
   // Animation frame based timer for smooth progress
   useEffect(() => {
-    if (isPaused) return
+    if (isPaused || replyFocused) return
 
     startTimeRef.current = performance.now() - elapsedRef.current
 
     function tick(now) {
       const elapsed = now - startTimeRef.current
-      const pct = Math.min(elapsed / DURATION, 1)
+      const pct = Math.min(elapsed / slideDurationMs, 1)
       setProgress(pct)
 
       if (pct >= 1) {
@@ -200,12 +206,13 @@ function StoryViewer({ highlight, onClose }) {
 
     timerRef.current = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(timerRef.current)
-  }, [currentIndex, isPaused, slides.length, onClose])
+  }, [currentIndex, isPaused, replyFocused, slideDurationMs, slides.length, onClose])
 
   // Reset progress on index change
   useEffect(() => {
     setProgress(0)
     elapsedRef.current = 0
+    setSlideDurationMs(4000)
   }, [currentIndex])
 
   function handlePause() {
@@ -235,6 +242,22 @@ function StoryViewer({ highlight, onClose }) {
 
   const activeMediaUrl = resolveStoryMedia(slides[currentIndex])
   const coverUrl = resolveStoryMedia(highlight?.cover)
+
+  useEffect(() => {
+    const vid = storyVideoRef.current
+    if (!vid) return
+    vid.volume = storyVolume
+    vid.muted = storyMuted
+    const playPromise = vid.play()
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        // Fallback if mobile browser blocks unmuted autoplay
+        setStoryMuted(true)
+        vid.muted = true
+        vid.play().catch(() => {})
+      })
+    }
+  }, [activeMediaUrl, storyMuted, storyVolume])
 
   return createPortal(
     <div className="story-viewer-overlay" onClick={onClose}>
@@ -267,20 +290,117 @@ function StoryViewer({ highlight, onClose }) {
             <span className="story-header-name">caseily</span>
             <span className="story-header-time">• {highlight.label}</span>
           </div>
-          <button className="story-close-btn" onClick={onClose}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {/* Audio / Volume Controls */}
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {showVolumeBar && (
+                <div
+                  onClick={e => e.stopPropagation()}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    background: 'rgba(15, 23, 42, 0.72)',
+                    border: '1px solid rgba(255,255,255,0.22)',
+                    backdropFilter: 'blur(10px)'
+                  }}
+                >
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    aria-label="Story volume"
+                    value={storyMuted ? 0 : storyVolume}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value)
+                      setStoryVolume(v)
+                      setStoryMuted(v === 0)
+                      if (storyVideoRef.current) {
+                        storyVideoRef.current.volume = v
+                        storyVideoRef.current.muted = v === 0
+                      }
+                    }}
+                    style={{ width: '68px', accentColor: '#3b82f6', cursor: 'pointer' }}
+                  />
+                </div>
+              )}
+              <button
+                type="button"
+                aria-label={storyMuted ? 'Unmute story sound' : 'Mute story sound'}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  const nextMuted = !storyMuted
+                  setStoryMuted(nextMuted)
+                  if (!nextMuted && storyVolume === 0) setStoryVolume(0.85)
+                  if (storyVideoRef.current) {
+                    storyVideoRef.current.muted = nextMuted
+                    storyVideoRef.current.volume = storyVolume || 0.85
+                  }
+                }}
+                style={{
+                  background: 'rgba(15, 23, 42, 0.56)',
+                  border: '1px solid rgba(255,255,255,0.24)',
+                  borderRadius: '999px',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  padding: '5px 9px',
+                  fontSize: '12px',
+                  fontWeight: '700',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px'
+                }}
+              >
+                <span>{storyMuted ? '🔇' : '🔊'}</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Adjust volume slider"
+                title="Adjust volume"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setShowVolumeBar(v => !v)
+                }}
+                style={{
+                  background: showVolumeBar ? 'rgba(59, 130, 246, 0.6)' : 'rgba(15, 23, 42, 0.56)',
+                  border: '1px solid rgba(255,255,255,0.24)',
+                  borderRadius: '999px',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  padding: '5px 8px',
+                  fontSize: '11px',
+                  fontWeight: '700'
+                }}
+              >
+                Vol
+              </button>
+            </div>
+
+            <button className="story-close-btn" onClick={onClose}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
         </div>
 
         {/* Story media (image or video) */}
         {isVideoMedia(activeMediaUrl) ? (
           <video
+            ref={storyVideoRef}
             key={activeMediaUrl}
             src={activeMediaUrl}
             autoPlay
             playsInline
-            muted
+            muted={storyMuted}
             loop
+            onLoadedMetadata={(e) => {
+              const dur = e.currentTarget?.duration
+              if (Number.isFinite(dur) && dur > 0) {
+                setSlideDurationMs(Math.min(Math.max(dur * 1000, 4000), 20000))
+              }
+            }}
             className="story-image"
           />
         ) : (
@@ -309,6 +429,101 @@ function StoryViewer({ highlight, onClose }) {
           onTouchStart={handlePause}
           onTouchEnd={handleResume}
         />
+
+        {/* Story Reply Bar: WhatsApp (9167788773) & Arattai (@Caseilyplus) */}
+        <div
+          onClick={e => e.stopPropagation()}
+          onMouseDown={e => e.stopPropagation()}
+          onTouchStart={e => e.stopPropagation()}
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            padding: '28px 12px max(16px, env(safe-area-inset-bottom))',
+            background: 'linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.45) 65%, transparent 100%)',
+            zIndex: 25,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            boxSizing: 'border-box'
+          }}
+        >
+          <input
+            type="text"
+            value={replyText}
+            onFocus={() => {
+              setReplyFocused(true)
+              handlePause()
+            }}
+            onBlur={() => {
+              setReplyFocused(false)
+              handleResume()
+            }}
+            onChange={e => setReplyText(e.target.value)}
+            placeholder={`Reply to "${highlight?.label || 'Story'}"...`}
+            style={{
+              width: '100%',
+              boxSizing: 'border-box',
+              padding: '10px 14px',
+              borderRadius: '999px',
+              border: '1px solid rgba(255, 255, 255, 0.34)',
+              background: 'rgba(15, 23, 42, 0.62)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              color: '#ffffff',
+              fontSize: '13.5px',
+              outline: 'none'
+            }}
+          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <a
+              href={`https://wa.me/919167788773?text=${encodeURIComponent(replyText.trim() ? `Reply to Caseily Story (${highlight?.label || 'Spotlight'}): ${replyText.trim()}` : `Hi Caseily! Replying to your "${highlight?.label || 'Spotlight'}" story`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                padding: '10px 10px',
+                borderRadius: '999px',
+                background: '#16a34a',
+                color: '#ffffff',
+                textDecoration: 'none',
+                fontSize: '12.5px',
+                fontWeight: '800',
+                boxShadow: '0 4px 12px rgba(22, 163, 74, 0.35)'
+              }}
+            >
+              <span>💬</span>
+              <span>Reply on WhatsApp</span>
+            </a>
+            <a
+              href={`https://aratt.ai/message/@Caseilyplus?text=${encodeURIComponent(replyText.trim() ? `Reply to Caseily Story (${highlight?.label || 'Spotlight'}): ${replyText.trim()}` : `Hi Caseilyplus! Replying to your "${highlight?.label || 'Spotlight'}" story`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                padding: '10px 10px',
+                borderRadius: '999px',
+                background: 'linear-gradient(135deg, #172554, #1e40af)',
+                border: '1px solid rgba(255, 255, 255, 0.25)',
+                color: '#ffffff',
+                textDecoration: 'none',
+                fontSize: '12.5px',
+                fontWeight: '800',
+                boxShadow: '0 4px 12px rgba(30, 64, 175, 0.35)'
+              }}
+            >
+              <span>💠</span>
+              <span>Reply on Arattai</span>
+            </a>
+          </div>
+        </div>
       </div>
     </div>,
     document.body
@@ -750,6 +965,8 @@ function AdminDashboard({ onReelsUpdated }) {
   const [storySubmitting, setStorySubmitting] = useState(false)
   const [storyError, setStoryError] = useState('')
   const [storySuccess, setStorySuccess] = useState('')
+  const [adminSuggestions, setAdminSuggestions] = useState([])
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false)
   const isLoggedIn = !!token
 
   // Generate and cleanup object URL for local video preview
@@ -1192,6 +1409,81 @@ function AdminDashboard({ onReelsUpdated }) {
     }
   }
 
+  async function handleDeleteStorySlide(storyId, slideIndex) {
+    if (!window.confirm('Delete this individual slide image/video?')) return
+    try {
+      const res = await fetch(`${API_URL}/api/admin/stories/${storyId}/slides?slide_index=${slideIndex}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        alert(data.detail || 'Failed to delete slide')
+        return
+      }
+      if (data.story) {
+        setAdminStories(prev => prev.map(s => s.id === storyId ? data.story : s))
+      } else {
+        fetchAdminStories()
+      }
+      window.dispatchEvent(new Event('caseily_stories_updated'))
+    } catch (err) {
+      alert('Error deleting slide')
+    }
+  }
+
+  async function handleUpdateStoryCover(storyId, file) {
+    if (!file) return
+    try {
+      const form = new FormData()
+      form.append('cover', file)
+      const res = await fetch(`${API_URL}/api/admin/stories/${storyId}/cover`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        alert(data.detail || 'Failed to update highlight cover')
+        return
+      }
+      if (data.story) {
+        setAdminStories(prev => prev.map(s => s.id === storyId ? data.story : s))
+      } else {
+        fetchAdminStories()
+      }
+      window.dispatchEvent(new Event('caseily_stories_updated'))
+    } catch (err) {
+      alert('Failed to upload cover image')
+    }
+  }
+
+  async function fetchAdminSuggestions() {
+    setLoadingSuggestions(true)
+    try {
+      const res = await fetch(`${API_URL}/api/admin/suggestions`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store'
+      })
+      if (res.status === 401) { handleLogout(); return }
+      const data = await res.json()
+      setAdminSuggestions(Array.isArray(data?.suggestions) ? data.suggestions : [])
+    } catch (err) { console.error(err) }
+    setLoadingSuggestions(false)
+  }
+
+  async function handleDeleteSuggestion(id) {
+    if (!window.confirm('Delete this suggestion?')) return
+    try {
+      const res = await fetch(`${API_URL}/api/admin/suggestions/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (res.status === 401) { handleLogout(); return }
+      if (res.ok) setAdminSuggestions(prev => prev.filter(s => s.id !== id))
+    } catch (err) { console.error(err) }
+  }
+
   useEffect(() => {
     if (isLoggedIn) {
       if (adminTab === 'reviews') fetchReviews()
@@ -1204,6 +1496,7 @@ function AdminDashboard({ onReelsUpdated }) {
       if (adminTab === 'events') fetchAdminEvents()
       if (adminTab === 'reels') fetchAdminReels()
       if (adminTab === 'stories') fetchAdminStories()
+      if (adminTab === 'suggestions') fetchAdminSuggestions()
     }
   }, [isLoggedIn, adminTab])
 
@@ -1551,8 +1844,9 @@ function AdminDashboard({ onReelsUpdated }) {
           <button onClick={() => setAdminTab('events')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'events' ? '#1e3fd1' : 'transparent', color: adminTab === 'events' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>Events</button>
           <button onClick={() => setAdminTab('reels')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'reels' ? '#1e3fd1' : 'transparent', color: adminTab === 'reels' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>🎬 Reels</button>
           <button onClick={() => setAdminTab('stories')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'stories' ? '#1e3fd1' : 'transparent', color: adminTab === 'stories' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>✨ Stories</button>
+          <button onClick={() => setAdminTab('suggestions')} style={{ padding: '8px 12px', borderRadius: '10px', background: adminTab === 'suggestions' ? '#1e3fd1' : 'transparent', color: adminTab === 'suggestions' ? '#fff' : '#64748b', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}>💡 Suggestions</button>
           <div style={{ width: '1px', height: '24px', background: '#e2e8f0', margin: '0 4px' }}></div>
-          <button onClick={adminTab === 'reviews' ? fetchReviews : adminTab === 'insiders' ? fetchInsiders : adminTab === 'news' ? fetchNews : adminTab === 'vip' ? fetchVipRequests : adminTab === 'drops' ? fetchAdminDrops : adminTab === 'events' ? fetchAdminEvents : adminTab === 'reels' ? fetchAdminReels : adminTab === 'stories' ? fetchAdminStories : fetchUsers} style={{ padding: '8px 12px', borderRadius: '10px', background: '#f1f5f9', border: '1px solid #e2e8f0', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155' }}>↻ Refresh</button>
+          <button onClick={adminTab === 'reviews' ? fetchReviews : adminTab === 'insiders' ? fetchInsiders : adminTab === 'news' ? fetchNews : adminTab === 'vip' ? fetchVipRequests : adminTab === 'drops' ? fetchAdminDrops : adminTab === 'events' ? fetchAdminEvents : adminTab === 'reels' ? fetchAdminReels : adminTab === 'stories' ? fetchAdminStories : adminTab === 'suggestions' ? fetchAdminSuggestions : fetchUsers} style={{ padding: '8px 12px', borderRadius: '10px', background: '#f1f5f9', border: '1px solid #e2e8f0', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155' }}>↻ Refresh</button>
           <button onClick={() => { window.location.href = '/' }} style={{ padding: '8px 12px', borderRadius: '10px', background: '#f1f5f9', border: '1px solid #e2e8f0', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#334155' }}>← Site</button>
           <button onClick={handleLogout} style={{ padding: '8px 12px', borderRadius: '10px', background: '#fee2e2', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: '600', color: '#dc2626' }}>Logout</button>
         </div>
@@ -2361,24 +2655,52 @@ function AdminDashboard({ onReelsUpdated }) {
                       </div>
 
                       {slideCount > 0 && (
-                        <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
-                          {st.stories.slice(0, 5).map((sl, i) => {
+                        <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px', paddingTop: '4px' }}>
+                          {st.stories.map((sl, i) => {
                             const url = resolveStoryMedia(sl)
                             return (
-                              <div key={i} style={{ width: '44px', height: '64px', borderRadius: '8px', overflow: 'hidden', background: '#0f172a', flexShrink: 0, border: '1px solid #cbd5e1' }}>
+                              <div key={`${st.id}-sl-${i}`} style={{ position: 'relative', width: '50px', height: '70px', borderRadius: '9px', overflow: 'hidden', background: '#0f172a', flexShrink: 0, border: '1px solid #cbd5e1' }}>
                                 {isVideoMedia(url) ? (
                                   <video src={url} muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                 ) : (
                                   <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                 )}
+                                <button
+                                  type="button"
+                                  title="Delete this slide"
+                                  aria-label={`Delete slide ${i + 1}`}
+                                  onClick={() => handleDeleteStorySlide(st.id, i)}
+                                  style={{
+                                    position: 'absolute',
+                                    top: '3px',
+                                    right: '3px',
+                                    width: '18px',
+                                    height: '18px',
+                                    borderRadius: '50%',
+                                    background: 'rgba(220, 38, 38, 0.92)',
+                                    color: '#ffffff',
+                                    border: '1px solid rgba(255,255,255,0.85)',
+                                    fontSize: '10px',
+                                    fontWeight: '900',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    padding: 0,
+                                    lineHeight: 1,
+                                    boxShadow: '0 2px 6px rgba(0,0,0,0.4)'
+                                  }}
+                                >
+                                  ✕
+                                </button>
                               </div>
                             )
                           })}
                         </div>
                       )}
 
-                      <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
-                        <label style={{ flex: 1, textAlign: 'center', padding: '8px', borderRadius: '10px', background: '#eff6ff', color: '#1d4ed8', fontWeight: '700', fontSize: '12.5px', cursor: 'pointer', border: '1px solid #bfdbfe' }}>
+                      <div style={{ display: 'flex', gap: '6px', marginTop: 'auto', flexWrap: 'wrap' }}>
+                        <label style={{ flex: 1, minWidth: '86px', textAlign: 'center', padding: '7px 8px', borderRadius: '10px', background: '#eff6ff', color: '#1d4ed8', fontWeight: '700', fontSize: '12px', cursor: 'pointer', border: '1px solid #bfdbfe' }}>
                           + Add Slides
                           <input
                             type="file"
@@ -2390,18 +2712,67 @@ function AdminDashboard({ onReelsUpdated }) {
                             }}
                           />
                         </label>
+                        <label style={{ flex: 1, minWidth: '86px', textAlign: 'center', padding: '7px 8px', borderRadius: '10px', background: '#f8fafc', color: '#0f172a', fontWeight: '700', fontSize: '12px', cursor: 'pointer', border: '1px solid #cbd5e1' }}>
+                          🖼️ Cover
+                          <input
+                            type="file"
+                            accept="image/*"
+                            style={{ display: 'none' }}
+                            onChange={e => {
+                              if (e.target.files?.[0]) handleUpdateStoryCover(st.id, e.target.files[0])
+                            }}
+                          />
+                        </label>
                         <button
                           type="button"
                           onClick={() => handleDeleteStory(st.id)}
-                          style={{ padding: '8px 12px', borderRadius: '10px', background: '#fee2e2', color: '#dc2626', fontWeight: '700', fontSize: '12.5px', border: 'none', cursor: 'pointer' }}
+                          style={{ padding: '7px 10px', borderRadius: '10px', background: '#fee2e2', color: '#dc2626', fontWeight: '700', fontSize: '12px', border: 'none', cursor: 'pointer' }}
                         >
-                          🗑️ Delete
+                          🗑️ All
                         </button>
                       </div>
                     </div>
                   )
                 })}
                 {adminStories.length === 0 && <p style={{ color: '#64748b' }}>No active stories. Add one above!</p>}
+              </div>
+            )}
+          </>
+        ) : adminTab === 'suggestions' ? (
+          <>
+            <h2 style={{ fontSize: '20px', fontWeight: '800', color: 'var(--ink-strong)', marginBottom: '16px' }}>
+              Suggestion Box Output ({adminSuggestions.length})
+            </h2>
+            {loadingSuggestions ? (
+              <p style={{ color: '#64748b' }}>Loading suggestions...</p>
+            ) : (
+              <div style={{ display: 'grid', gap: '14px' }}>
+                {adminSuggestions.map((s) => (
+                  <div key={s.id} style={{ background: 'var(--bg-card)', borderRadius: '16px', padding: '18px', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', marginBottom: '8px' }}>
+                      <div>
+                        <div style={{ fontWeight: '800', fontSize: '16px', color: 'var(--ink-strong)' }}>💡 {s.name || 'Anonymous Member'}</div>
+                        {s.contact && <div style={{ fontSize: '13px', color: '#1e3a8a', fontWeight: '600', marginTop: '2px' }}>Contact: {s.contact}</div>}
+                        <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                          {s.created_at ? new Date(s.created_at).toLocaleString() : ''}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSuggestion(s.id)}
+                        style={{ padding: '6px 12px', borderRadius: '8px', background: '#fee2e2', color: '#dc2626', border: 'none', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '14.5px', lineHeight: 1.55, color: '#0f172a', whiteSpace: 'pre-line', background: '#f8fafc', padding: '12px 14px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                      {s.message}
+                    </p>
+                  </div>
+                ))}
+                {adminSuggestions.length === 0 && (
+                  <p style={{ color: '#64748b', fontSize: '14px', textAlign: 'center', padding: '24px' }}>No suggestions submitted yet.</p>
+                )}
               </div>
             )}
           </>
@@ -3548,6 +3919,15 @@ function App() {
   const [wallCommentAuthor, setWallCommentAuthor] = useState('')
   const [showAllWallPosts, setShowAllWallPosts] = useState(false)
   const [wallToast, setWallToast] = useState('')
+  const [suggestionBoxOpen, setSuggestionBoxOpen] = useState(false)
+  const [suggestionForm, setSuggestionForm] = useState({ name: '', contact: '', message: '' })
+  const [suggestionSubmitting, setSuggestionSubmitting] = useState(false)
+  const [hubOfferIdx, setHubOfferIdx] = useState(0)
+
+  useEffect(() => {
+    const t = setInterval(() => setHubOfferIdx(i => (i + 1) % 3), 3200)
+    return () => clearInterval(t)
+  }, [])
   const [sharedPostId, setSharedPostId] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search)
@@ -6447,7 +6827,7 @@ function App() {
               </span>
             </div>
 
-            <div style={{ maxWidth: '460px', margin: '0 auto', padding: '18px 20px 6px', boxSizing: 'border-box' }}>
+            <div style={{ maxWidth: '460px', margin: '0 auto', padding: '16px 20px 8px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
               <h1 style={{
                 margin: 0,
                 fontSize: '30px',
@@ -6458,6 +6838,49 @@ function App() {
               }}>
                 HUB
               </h1>
+
+              {/* Animated Live Offer Pill in Header Blank Space */}
+              {(() => {
+                const HUB_OFFERS = [
+                  { badge: 'LIVE OFFER', title: 'Buy 2 Cases, Get 1 Gift 🎁', route: '/shop' },
+                  { badge: 'FAST PERK', title: 'Free Shipping Across India 🚀', route: '/track-order' },
+                  { badge: 'CREATOR DEAL', title: '5★ Verified Drop Specials ⚡', route: '/events' }
+                ]
+                const offer = HUB_OFFERS[hubOfferIdx % HUB_OFFERS.length]
+                return (
+                  <button
+                    key={offer.badge}
+                    type="button"
+                    onClick={() => {
+                      window.history.pushState({}, '', offer.route)
+                      setCurrentPath(offer.route)
+                      window.scrollTo(0, 0)
+                    }}
+                    className="hub-offer-pill"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-end',
+                      textAlign: 'right',
+                      padding: '8px 13px',
+                      borderRadius: '16px',
+                      background: 'linear-gradient(135deg, rgba(255,255,255,0.16) 0%, rgba(250,204,21,0.14) 100%)',
+                      border: '1px solid rgba(255,255,255,0.26)',
+                      backdropFilter: 'blur(12px)',
+                      WebkitBackdropFilter: 'blur(12px)',
+                      cursor: 'pointer',
+                      maxWidth: '220px'
+                    }}
+                  >
+                    <span style={{ fontSize: '9.5px', fontWeight: '900', color: '#fde047', letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+                      ✨ {offer.badge}
+                    </span>
+                    <span style={{ fontSize: '12px', fontWeight: '700', color: '#ffffff', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '195px' }}>
+                      {offer.title}
+                    </span>
+                  </button>
+                )
+              })()}
             </div>
           </header>
 
@@ -6468,7 +6891,7 @@ function App() {
               borderTopLeftRadius: '28px',
               borderTopRightRadius: '28px',
               marginTop: '-24px',
-              padding: '20px 16px 115px',
+              padding: '20px 16px 128px',
               minHeight: 'calc(100vh - 120px)',
               position: 'relative',
               zIndex: 10,
@@ -6480,26 +6903,70 @@ function App() {
                 <h2 style={{ fontSize: '20px', fontWeight: '900', margin: '0 0 12px 2px', color: 'var(--ink-strong)', letterSpacing: '-0.4px' }}>
                   Utilities
                 </h2>
-                <div className="quick-links-bar" style={{ margin: '0 auto', padding: '2px 0 10px', maxWidth: '100%' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
                   <button
                     className="quick-link-btn"
-                    onClick={() => {
-                      window.history.pushState({}, '', '/');
-                      setCurrentPath('/');
-                      setTimeout(() => scrollTo('community-wall'), 90);
+                    style={{
+                      position: 'relative',
+                      background: theme === 'dark'
+                        ? 'linear-gradient(155deg, rgba(23, 37, 84, 0.92) 0%, rgba(30, 58, 138, 0.78) 100%)'
+                        : 'linear-gradient(155deg, #eff6ff 0%, #ffffff 100%)',
+                      border: '2px solid #1e3a8a',
+                      boxShadow: '0 8px 20px rgba(23, 37, 84, 0.16)',
+                      padding: '14px 10px'
                     }}
+                    onClick={() => { window.history.pushState({}, '', '/track-order'); setCurrentPath('/track-order'); window.scrollTo(0, 0); }}
                   >
-                    <img src="/assets/icons/community-wall.svg" alt="Community Wall" className="quick-link-icon" />
-                    <span>Community Wall</span>
-                  </button>
-                  <button className="quick-link-btn" onClick={() => { window.history.pushState({}, '', '/track-order'); setCurrentPath('/track-order'); window.scrollTo(0, 0); }}>
+                    <span style={{
+                      position: 'absolute',
+                      top: '6px',
+                      right: '6px',
+                      background: '#172554',
+                      color: '#fff',
+                      fontSize: '8.5px',
+                      fontWeight: '800',
+                      padding: '2px 6px',
+                      borderRadius: '999px',
+                      letterSpacing: '0.3px'
+                    }}>
+                      LIVE
+                    </span>
                     <img src="/assets/icons/track-order.svg" alt="Track Your Order" className="quick-link-icon" />
-                    <span>Track Your Order</span>
+                    <span style={{ fontWeight: '800', color: theme === 'dark' ? '#fff' : '#0b1120' }}>Track Your Order</span>
                   </button>
-                  <button className="quick-link-btn" onClick={() => { window.history.pushState({}, '', '/reviews'); setCurrentPath('/reviews'); window.scrollTo(0, 0); }}>
+                  <button
+                    className="quick-link-btn"
+                    style={{
+                      position: 'relative',
+                      background: theme === 'dark'
+                        ? 'linear-gradient(155deg, rgba(23, 37, 84, 0.92) 0%, rgba(30, 58, 138, 0.78) 100%)'
+                        : 'linear-gradient(155deg, #eff6ff 0%, #ffffff 100%)',
+                      border: '2px solid #1e3a8a',
+                      boxShadow: '0 8px 20px rgba(23, 37, 84, 0.16)',
+                      padding: '14px 10px'
+                    }}
+                    onClick={() => { window.history.pushState({}, '', '/reviews'); setCurrentPath('/reviews'); window.scrollTo(0, 0); }}
+                  >
+                    <span style={{
+                      position: 'absolute',
+                      top: '6px',
+                      right: '6px',
+                      background: '#172554',
+                      color: '#fde047',
+                      fontSize: '8.5px',
+                      fontWeight: '800',
+                      padding: '2px 6px',
+                      borderRadius: '999px',
+                      letterSpacing: '0.3px'
+                    }}>
+                      ★ TOP
+                    </span>
                     <img src="/assets/icons/post-review.svg" alt="Post a Review" className="quick-link-icon" />
-                    <span>Post a Review</span>
+                    <span style={{ fontWeight: '800', color: theme === 'dark' ? '#fff' : '#0b1120' }}>Post a Review</span>
                   </button>
+                </div>
+
+                <div className="quick-links-bar" style={{ margin: '0 auto 10px', padding: 0, maxWidth: '100%' }}>
                   <button
                     className="quick-link-btn"
                     onClick={() => {
@@ -6519,11 +6986,8 @@ function App() {
                     <img src="/assets/icons/creators-club.svg" alt="Creators Club" className="quick-link-icon" />
                     <span>Creators Club</span>
                   </button>
-                  <button className="quick-link-btn" style={{ position: 'relative' }} onClick={() => { window.history.pushState({}, '', '/loyalty-points'); setCurrentPath('/loyalty-points'); window.scrollTo(0, 0); }}>
-                    {DIWALI_THEME && <span className="festive-pill-badge" style={{ position: 'absolute', top: '-6px', right: '-4px', fontSize: '8.5px', padding: '1px 5px', zIndex: 2 }}>2X Pts</span>}
-                    <img src="/assets/icons/loyalty-points.svg" alt="Loyalty Points" className="quick-link-icon" style={DIWALI_THEME ? { filter: 'drop-shadow(0 0 6px rgba(245, 179, 1, 0.6))' } : {}} />
-                    <span>Loyalty Points</span>
-                  </button>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '8px' }}>
                   <button className="quick-link-btn" style={{ position: 'relative' }} onClick={() => { window.history.pushState({}, '', '/bulk-order'); setCurrentPath('/bulk-order'); window.scrollTo(0, 0); }}>
                     {DIWALI_THEME && <span className="festive-pill-badge" style={{ position: 'absolute', top: '-6px', right: '-4px', fontSize: '8.5px', padding: '1px 5px', zIndex: 2 }}>Gifting</span>}
                     <img src="/assets/icons/bulk-order.svg" alt="Bulk Order" className="quick-link-icon" style={DIWALI_THEME ? { filter: 'drop-shadow(0 0 6px rgba(245, 179, 1, 0.6))' } : {}} />
@@ -6537,28 +7001,223 @@ function App() {
                 </div>
               </section>
 
-              {/* Link to Full Insider Lounge & Drops */}
+              {/* Focused Contact Support + Community Links Block */}
               <div
-                className="apple-glass-card explore-block-2"
-                onClick={() => { window.history.pushState({}, '', '/insiders'); setCurrentPath('/insiders'); window.scrollTo(0, 0); }}
+                className="explore-block-2"
                 style={{
                   marginTop: '14px',
-                  borderRadius: '18px',
-                  padding: '14px 16px',
+                  borderRadius: '20px',
+                  padding: '16px 18px',
+                  background: 'linear-gradient(135deg, #0b1120 0%, #172554 58%, #1e3a8a 100%)',
+                  color: '#ffffff',
+                  border: '1.5px solid rgba(250, 204, 21, 0.55)',
+                  boxShadow: '0 14px 32px rgba(11, 17, 32, 0.28), 0 0 0 3px rgba(30, 58, 138, 0.14)',
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer'
+                  flexDirection: 'column',
+                  gap: '10px'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ width: '38px', height: '38px', borderRadius: '12px', background: 'linear-gradient(135deg, #0b1120, #1e3a8a)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px' }}>⚡</div>
-                  <div>
-                    <div style={{ fontSize: '14.5px', fontWeight: '800', color: 'var(--ink-strong)' }}>Insider Lounge & Exclusive Drops</div>
-                    <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)', fontWeight: '600', marginTop: '1px' }}>Claim secret perks & member drops</div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '17px' }}>⭐</span>
+                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '900', color: '#ffffff', letterSpacing: '-0.2px' }}>
+                      Contact support
+                    </h3>
+                  </div>
+                  <span style={{
+                    fontSize: '10px',
+                    fontWeight: '800',
+                    padding: '3px 9px',
+                    borderRadius: '999px',
+                    background: 'rgba(250, 204, 21, 0.18)',
+                    border: '1px solid rgba(250, 204, 21, 0.45)',
+                    color: '#fde047',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.4px'
+                  }}>
+                    Priority Desk
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', fontSize: '13.5px', fontWeight: '700' }}>
+                  <a
+                    href="tel:+919167788773"
+                    style={{ color: '#ffffff', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 10px', borderRadius: '11px', background: 'rgba(255,255,255,0.08)' }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                      <span>📞</span>
+                      <span>9167788773</span>
+                    </span>
+                    <span style={{ fontSize: '12px', opacity: 0.8 }}>Call ↗</span>
+                  </a>
+                  <a
+                    href="mailto:Caseilyretail@gmail.com"
+                    style={{ color: '#ffffff', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '7px 10px', borderRadius: '11px', background: 'rgba(255,255,255,0.08)' }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0, wordBreak: 'break-all' }}>
+                      <span>✉️</span>
+                      <span>Caseilyretail@gmail.com</span>
+                    </span>
+                    <span style={{ fontSize: '12px', opacity: 0.8, flexShrink: 0 }}>Email ↗</span>
+                  </a>
+                  <a
+                    href="mailto:Caseilyretail@zohomail.in"
+                    style={{ color: '#ffffff', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '7px 10px', borderRadius: '11px', background: 'rgba(255,255,255,0.08)' }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0, wordBreak: 'break-all' }}>
+                      <span>📩</span>
+                      <span>Caseilyretail@zohomail.in</span>
+                    </span>
+                    <span style={{ fontSize: '12px', opacity: 0.8, flexShrink: 0 }}>Mail ↗</span>
+                  </a>
+                </div>
+
+                {/* Redirectable Official Social & Community Links */}
+                <div style={{ paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.14)' }}>
+                  <div style={{ fontSize: '11px', fontWeight: '800', color: 'rgba(255,255,255,0.72)', textTransform: 'uppercase', letterSpacing: '0.45px', marginBottom: '8px' }}>
+                    Connect With Us
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <a
+                      href="https://www.snapchat.com/add/caseilyplus?share_id=qgj21tsI0Uo&locale=en-IN"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: '11px', background: 'rgba(254, 240, 138, 0.16)', border: '1px solid rgba(253, 224, 71, 0.35)', color: '#fef08a', textDecoration: 'none', fontSize: '12px', fontWeight: '800' }}
+                    >
+                      <span>👻 Snapchat</span>
+                      <span>↗</span>
+                    </a>
+                    <a
+                      href="https://whatsapp.com/channel/0029VbApzgg9cDDUfdHPdQ2z"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: '11px', background: 'rgba(34, 197, 94, 0.18)', border: '1px solid rgba(74, 222, 128, 0.35)', color: '#86efac', textDecoration: 'none', fontSize: '12px', fontWeight: '800' }}
+                    >
+                      <span>💬 WA Channel</span>
+                      <span>↗</span>
+                    </a>
+                    <a
+                      href="https://aratt.ai/@caseilyplusstore"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: '11px', background: 'rgba(147, 197, 253, 0.16)', border: '1px solid rgba(147, 197, 253, 0.35)', color: '#bfdbfe', textDecoration: 'none', fontSize: '12px', fontWeight: '800' }}
+                    >
+                      <span>💠 Arattai</span>
+                      <span>↗</span>
+                    </a>
+                    <a
+                      href="https://youtube.com/@caseilyplus?si=xf7BuOeAD7c1zqKd"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: '11px', background: 'rgba(248, 113, 113, 0.18)', border: '1px solid rgba(252, 165, 165, 0.35)', color: '#fecaca', textDecoration: 'none', fontSize: '12px', fontWeight: '800' }}
+                    >
+                      <span>▶️ YouTube</span>
+                      <span>↗</span>
+                    </a>
                   </div>
                 </div>
-                <span style={{ fontSize: '16px', color: '#1e3a8a', fontWeight: '800' }}>→</span>
+              </div>
+
+              {/* Suggestion Box Card (Reflected directly in Admin Panel) */}
+              <div
+                className="apple-glass-card explore-block-3"
+                style={{
+                  marginTop: '12px',
+                  borderRadius: '18px',
+                  padding: '14px 16px'
+                }}
+              >
+                <div
+                  onClick={() => setSuggestionBoxOpen(o => !o)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{ width: '38px', height: '38px', borderRadius: '12px', background: 'linear-gradient(135deg, #0b1120, #1e3a8a)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', flexShrink: 0 }}>💡</div>
+                    <div>
+                      <div style={{ fontSize: '14.5px', fontWeight: '800', color: 'var(--ink-strong)' }}>Suggestion Box</div>
+                      <div style={{ fontSize: '11.5px', color: 'var(--ink-muted)', fontWeight: '600', marginTop: '1px' }}>Share ideas, feedback or requests with us</div>
+                    </div>
+                  </div>
+                  <span style={{ fontSize: '16px', color: '#1e3a8a', fontWeight: '800', transform: suggestionBoxOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.2s ease' }}>→</span>
+                </div>
+
+                {suggestionBoxOpen && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault()
+                      if (!suggestionForm.message.trim()) return
+                      setSuggestionSubmitting(true)
+                      try {
+                        const res = await fetch(`${API_URL || ''}/api/suggestions`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            name: suggestionForm.name || currentUser?.name || 'Caseily Member',
+                            contact: suggestionForm.contact || currentUser?.phone || '',
+                            message: suggestionForm.message
+                          })
+                        })
+                        if (!res.ok) throw new Error('Could not send suggestion')
+                        setSuggestionForm({ name: '', contact: '', message: '' })
+                        setSuggestionBoxOpen(false)
+                        showWallToast('✓ Suggestion sent! Thank you for the feedback')
+                        window.dispatchEvent(new Event('caseily_notifications_updated'))
+                      } catch {
+                        showWallToast('Failed to send suggestion. Please try again.')
+                      } finally {
+                        setSuggestionSubmitting(false)
+                      }
+                    }}
+                    style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '10px' }}
+                  >
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      <input
+                        type="text"
+                        placeholder={currentUser?.name || 'Your Name (optional)'}
+                        value={suggestionForm.name}
+                        onChange={e => setSuggestionForm(f => ({ ...f, name: e.target.value }))}
+                        style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '11px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '12.5px', outline: 'none' }}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Phone / Email (optional)"
+                        value={suggestionForm.contact}
+                        onChange={e => setSuggestionForm(f => ({ ...f, contact: e.target.value }))}
+                        style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '11px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '12.5px', outline: 'none' }}
+                      />
+                    </div>
+                    <textarea
+                      rows={3}
+                      required
+                      placeholder="Write your suggestion, product idea, or feedback..."
+                      value={suggestionForm.message}
+                      onChange={e => setSuggestionForm(f => ({ ...f, message: e.target.value }))}
+                      style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13px', fontFamily: 'inherit', resize: 'vertical', outline: 'none' }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={suggestionSubmitting}
+                      style={{
+                        padding: '10px 16px',
+                        borderRadius: '999px',
+                        background: 'linear-gradient(135deg, #0b1120 0%, #172554 55%, #1e3a8a 100%)',
+                        color: '#ffffff',
+                        fontWeight: '800',
+                        fontSize: '13.5px',
+                        border: 'none',
+                        cursor: suggestionSubmitting ? 'not-allowed' : 'pointer',
+                        opacity: suggestionSubmitting ? 0.65 : 1
+                      }}
+                    >
+                      {suggestionSubmitting ? 'Sending...' : 'Submit Suggestion'}
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
           </div>
@@ -8009,7 +8668,7 @@ function App() {
         </section>
 
         {/* ─── COMMUNITY WALL FEED (All posts shown in a single continuous scroll) ─── */}
-        <section id="community-wall" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 12px', padding: '0 16px', boxSizing: 'border-box' }}>
+        <section id="community-wall" style={{ width: '100%', maxWidth: '460px', margin: '0 auto 36px', padding: '0 16px', boxSizing: 'border-box' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', padding: '0 2px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <h2 style={{ margin: 0, fontSize: '18.5px', fontWeight: '900', color: 'var(--ink-strong)', letterSpacing: '-0.4px' }}>
@@ -8351,7 +9010,8 @@ function App() {
                               background: 'var(--bg-secondary)',
                               color: 'var(--ink-strong)',
                               fontSize: '13px',
-                              outline: 'none'
+                              outline: 'none',
+                              scrollMarginBottom: '110px'
                             }}
                           />
                           <button
