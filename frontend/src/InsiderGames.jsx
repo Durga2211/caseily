@@ -1,13 +1,31 @@
 import React from 'react'
 import { useMultiplayerGame } from './useMultiplayerGame'
 
-function MultiplayerMenu({ title, multi, children }) {
+function MultiplayerMenu({ title, multi, children, soloLabel = '👤 Play vs Computer', friendLabel = '🌐 Play vs Friend (Invite)' }) {
+  const [inviteCopied, setInviteCopied] = React.useState(false)
+
+  const handleShareInvite = () => {
+    const inviteUrl = multi.getInviteUrl ? multi.getInviteUrl() : window.location.href
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(inviteUrl).catch(() => {})
+    }
+    setInviteCopied(true)
+    setTimeout(() => setInviteCopied(false), 2500)
+    if (navigator.share) {
+      navigator.share({
+        title: `Join me in ${title} on Caseily!`,
+        text: `Tap this link to play ${title} together (Room: ${multi.roomCode}):`,
+        url: inviteUrl
+      }).catch(() => {})
+    }
+  }
+
   if (multi.mode === 'menu') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', width: '100%', padding: '20px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', width: '100%', padding: '20px' }}>
         <h3 style={{ margin: 0, fontSize: '20px', color: 'var(--ink-strong)' }}>{title}</h3>
-        <button onClick={() => multi.setMode('local_ai')} style={{ width: '100%', maxWidth: '240px', padding: '12px', borderRadius: '12px', background: 'var(--accent)', color: '#fff', border: 'none', fontWeight: 'bold', cursor: 'pointer' }}>👤 Play vs Computer</button>
-        <button onClick={() => multi.setMode('online')} style={{ width: '100%', maxWidth: '240px', padding: '12px', borderRadius: '12px', background: 'transparent', border: '2px solid var(--accent)', color: 'var(--accent)', fontWeight: 'bold', cursor: 'pointer' }}>🌐 Play vs Friend</button>
+        <button onClick={() => multi.setMode('local_ai')} style={{ width: '100%', maxWidth: '260px', padding: '13px', borderRadius: '14px', background: 'linear-gradient(135deg, #0b1120, #1e3a8a)', color: '#fff', border: 'none', fontWeight: '800', cursor: 'pointer', fontSize: '14px' }}>{soloLabel}</button>
+        <button onClick={() => multi.setMode('online')} style={{ width: '100%', maxWidth: '260px', padding: '13px', borderRadius: '14px', background: 'transparent', border: '2px solid var(--accent)', color: 'var(--accent)', fontWeight: '800', cursor: 'pointer', fontSize: '14px' }}>{friendLabel}</button>
       </div>
     )
   }
@@ -15,15 +33,15 @@ function MultiplayerMenu({ title, multi, children }) {
   if (multi.mode === 'online' && !multi.connected) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', width: '100%', padding: '20px' }}>
-        <button onClick={multi.createRoom} style={{ width: '100%', maxWidth: '240px', padding: '12px', borderRadius: '12px', background: 'var(--accent)', color: '#fff', border: 'none', fontWeight: 'bold', cursor: 'pointer' }}>Create Room</button>
-        <div style={{ display: 'flex', gap: '8px', width: '100%', maxWidth: '240px' }}>
-          <input 
-            placeholder="Room Code" 
-            value={multi.roomCodeInput} 
-            onChange={e => multi.setRoomCodeInput(e.target.value)} 
-            style={{ flex: 1, padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--ink-strong)', minWidth: '0' }} 
+        <button onClick={multi.createRoom} style={{ width: '100%', maxWidth: '260px', padding: '13px', borderRadius: '14px', background: 'linear-gradient(135deg, #0b1120, #1e3a8a)', color: '#fff', border: 'none', fontWeight: '800', cursor: 'pointer', fontSize: '14px' }}>🔗 Create Invite Room</button>
+        <div style={{ display: 'flex', gap: '8px', width: '100%', maxWidth: '260px' }}>
+          <input
+            placeholder="Enter Room Code"
+            value={multi.roomCodeInput}
+            onChange={e => multi.setRoomCodeInput(e.target.value)}
+            style={{ flex: 1, padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--ink-strong)', minWidth: '0', textTransform: 'uppercase' }}
           />
-          <button onClick={() => multi.joinRoom(multi.roomCodeInput)} style={{ padding: '8px 16px', borderRadius: '8px', background: 'var(--ink-strong)', color: '#fff', border: 'none', cursor: 'pointer' }}>Join</button>
+          <button onClick={() => multi.joinRoom(multi.roomCodeInput)} style={{ padding: '10px 16px', borderRadius: '10px', background: 'var(--ink-strong)', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: '700' }}>Join</button>
         </div>
         {multi.error && <div style={{ color: '#ef4444', fontSize: '14px', textAlign: 'center' }}>{multi.error}</div>}
         <button onClick={multi.leaveRoom} style={{ background: 'transparent', border: 'none', color: 'var(--ink-muted)', cursor: 'pointer', marginTop: '8px', textDecoration: 'underline' }}>Back</button>
@@ -32,11 +50,34 @@ function MultiplayerMenu({ title, multi, children }) {
   }
 
   if (multi.mode === 'online' && multi.connected && multi.playersCount < 2) {
+    const inviteUrl = multi.getInviteUrl ? multi.getInviteUrl() : window.location.href
+    const whatsappHref = `https://wa.me/?text=${encodeURIComponent(`Join me for ${title} on Caseily! Room: ${multi.roomCode} -> ${inviteUrl}`)}`
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', width: '100%', padding: '20px', textAlign: 'center' }}>
-        <div style={{ fontSize: '16px', color: 'var(--ink-strong)' }}>Room Code: <strong style={{ display: 'block', fontSize: '32px', letterSpacing: '4px', color: 'var(--accent)', margin: '8px 0' }}>{multi.roomCode}</strong></div>
-        <div style={{ fontSize: '14px', color: 'var(--ink-muted)' }}>Share this code with your friend. Waiting for them to join...</div>
-        <button onClick={multi.leaveRoom} style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', textDecoration: 'underline', marginTop: '12px' }}>Cancel</button>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', width: '100%', maxWidth: '340px', padding: '22px 18px', textAlign: 'center', background: 'var(--bg-card)', borderRadius: '20px', border: '1px solid var(--border)' }}>
+        <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--ink-muted)' }}>Invite a Friend to Play</div>
+        <div style={{ fontSize: '15px', color: 'var(--ink-strong)' }}>
+          Room Code:
+          <strong style={{ display: 'block', fontSize: '30px', letterSpacing: '5px', color: 'var(--accent)', margin: '6px 0' }}>{multi.roomCode}</strong>
+        </div>
+        <div style={{ display: 'flex', gap: '8px', width: '100%' }}>
+          <button
+            type="button"
+            onClick={handleShareInvite}
+            style={{ flex: 1, padding: '11px 12px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontWeight: '800', fontSize: '12.5px', cursor: 'pointer' }}
+          >
+            {inviteCopied ? '✓ Link Copied!' : '🔗 Copy Invite Link'}
+          </button>
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ padding: '11px 14px', borderRadius: '999px', background: '#16a34a', color: '#fff', fontWeight: '800', fontSize: '12.5px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+          >
+            WhatsApp ↗
+          </a>
+        </div>
+        <div style={{ fontSize: '13px', color: 'var(--ink-muted)' }}>Waiting for friend to open link or enter code...</div>
+        <button onClick={multi.leaveRoom} style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', textDecoration: 'underline', fontWeight: '700', fontSize: '13px' }}>Cancel</button>
       </div>
     )
   }
@@ -44,13 +85,18 @@ function MultiplayerMenu({ title, multi, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', alignItems: 'center' }}>
       {multi.mode === 'online' && (
-         <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', marginBottom: '16px', padding: '12px 16px', background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border)', alignItems: 'center' }}>
-           <div style={{ fontSize: '14px', fontWeight: 'bold' }}>
+         <div style={{ width: '100%', maxWidth: '370px', display: 'flex', justifyContent: 'space-between', marginBottom: '14px', padding: '10px 14px', background: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border)', alignItems: 'center', gap: '8px' }}>
+           <div style={{ fontSize: '13px', fontWeight: '800' }}>
              <span style={{ color: multi.playerNum === 1 ? 'var(--accent)' : 'var(--ink-muted)' }}>{multi.playerNum === 1 ? 'You (P1)' : 'P1'}</span>
              {' vs '}
              <span style={{ color: multi.playerNum === 2 ? '#ef4444' : 'var(--ink-muted)' }}>{multi.playerNum === 2 ? 'You (P2)' : 'P2'}</span>
            </div>
-           <button onClick={multi.leaveRoom} style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}>LEAVE</button>
+           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+             <button type="button" onClick={handleShareInvite} style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '999px', padding: '4px 9px', fontSize: '11px', fontWeight: '800', color: 'var(--accent)', cursor: 'pointer' }}>
+               {inviteCopied ? '✓ Copied' : `🔗 ${multi.roomCode}`}
+             </button>
+             <button onClick={multi.leaveRoom} style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '11.5px', fontWeight: '800' }}>LEAVE</button>
+           </div>
          </div>
       )}
       {children}
@@ -61,7 +107,7 @@ function MultiplayerMenu({ title, multi, children }) {
 // ═══════════════════════════════════════════════════════
 // TIC TAC TOE
 // ═══════════════════════════════════════════════════════
-export function TicTacToeGame() {
+export function TicTacToeGame({ initialRoomCode = '' } = {}) {
   const [board, setBoard] = React.useState(Array(9).fill(null))
   const [isPlayerTurn, setIsPlayerTurn] = React.useState(true)
   const [gameOver, setGameOver] = React.useState(false)
@@ -76,7 +122,7 @@ export function TicTacToeGame() {
     } else if (action.type === 'reset') {
       localReset();
     }
-  });
+  }, { gameSlug: 'tic-tac-toe', initialRoomCode });
 
   React.useEffect(() => {
     if (multi.mode === 'online' && multi.connected && multi.playersCount === 2 && multi.playerNum === 1) {
@@ -243,7 +289,7 @@ export function TicTacToeGame() {
 // ═══════════════════════════════════════════════════════
 // CONNECT FOUR
 // ═══════════════════════════════════════════════════════
-export function ConnectFourGame() {
+export function ConnectFourGame({ initialRoomCode = '' } = {}) {
   const ROWS = 6, COLS = 7
   const createEmptyBoard = () => Array(ROWS).fill(null).map(() => Array(COLS).fill(null))
   const [board, setBoard] = React.useState(createEmptyBoard())
@@ -260,7 +306,7 @@ export function ConnectFourGame() {
     } else if (action.type === 'reset') {
       localReset();
     }
-  });
+  }, { gameSlug: 'connect-four', initialRoomCode });
 
   React.useEffect(() => {
     if (multi.mode === 'online' && multi.connected && multi.playersCount === 2 && multi.playerNum === 1) {
@@ -438,7 +484,7 @@ export function ConnectFourGame() {
 // ═══════════════════════════════════════════════════════
 // MEMORY MATCH
 // ═══════════════════════════════════════════════════════
-export function MemoryMatchGame() {
+export function MemoryMatchGame({ initialRoomCode = '' } = {}) {
   const emojis = ['🍎', '🍊', '🍋', '🍇', '🍓', '🫐', '🥝', '🍑']
   const [cards, setCards] = React.useState([])
   const [flipped, setFlipped] = React.useState([])
@@ -462,7 +508,7 @@ export function MemoryMatchGame() {
       if (action.cards) setCards(action.cards);
       localReset(true);
     }
-  });
+  }, { gameSlug: 'memory-match', initialRoomCode });
 
   React.useEffect(() => {
     if (multi.mode !== 'online') {
@@ -1207,9 +1253,9 @@ export function WaterSortGame() {
 }
 
 // ═══════════════════════════════════════════════════════
-// SOLITAIRE MINI GAME (Mobile Klondike)
+// SOLITAIRE MINI GAME (Solo + Invitable 1v1 Seeded Race)
 // ═══════════════════════════════════════════════════════
-export function SolitaireGame() {
+export function SolitaireGame({ initialRoomCode = '' } = {}) {
   const SUITS = [
     { symbol: '♠', color: '#0f172a', isRed: false },
     { symbol: '♥', color: '#dc2626', isRed: true },
@@ -1242,11 +1288,76 @@ export function SolitaireGame() {
   }
 
   const [game, setGame] = React.useState(createDeal)
+  const [history, setHistory] = React.useState([])
   const [selected, setSelected] = React.useState(null) // { zone: 'waste'|'tableau', col?, idx? }
+  const [oppStats, setOppStats] = React.useState({ sorted: 0, moves: 0, won: false })
+
+  const multi = useMultiplayerGame('solitaire', (action) => {
+    if (action.type === 'sync_deal' && action.deal) {
+      setGame(action.deal)
+      setHistory([])
+      setSelected(null)
+      setOppStats({ sorted: 0, moves: 0, won: false })
+    } else if (action.type === 'progress') {
+      setOppStats({ sorted: action.sorted || 0, moves: action.moves || 0, won: Boolean(action.won) })
+    } else if (action.type === 'reset' && action.deal) {
+      setGame(action.deal)
+      setHistory([])
+      setSelected(null)
+      setOppStats({ sorted: 0, moves: 0, won: false })
+    }
+  }, { gameSlug: 'solitaire', initialRoomCode })
+
+  React.useEffect(() => {
+    if (multi.mode === 'online' && multi.connected && multi.playersCount >= 2 && multi.playerNum === 1) {
+      const fresh = createDeal()
+      setGame(fresh)
+      setHistory([])
+      setSelected(null)
+      setOppStats({ sorted: 0, moves: 0, won: false })
+      multi.sendAction({ type: 'sync_deal', deal: fresh })
+    }
+  }, [multi.mode, multi.connected, multi.playersCount, multi.playerNum])
+
+  const commitGameChange = (updater) => {
+    setGame(prev => {
+      const next = updater(prev)
+      if (!next || next === prev) return prev
+      setHistory(h => [...h.slice(-30), prev])
+      if (multi.mode === 'online') {
+        const sortedCount = next.foundations.reduce((acc, f) => acc + f.length, 0)
+        multi.sendAction({ type: 'progress', sorted: sortedCount, moves: next.moves, won: sortedCount === 52 })
+      }
+      return next
+    })
+  }
+
+  const handleUndo = () => {
+    if (history.length === 0) return
+    const prev = history[history.length - 1]
+    setHistory(h => h.slice(0, -1))
+    setGame(prev)
+    setSelected(null)
+    if (multi.mode === 'online') {
+      const sortedCount = prev.foundations.reduce((acc, f) => acc + f.length, 0)
+      multi.sendAction({ type: 'progress', sorted: sortedCount, moves: prev.moves, won: sortedCount === 52 })
+    }
+  }
+
+  const startNewDeal = () => {
+    const fresh = createDeal()
+    setGame(fresh)
+    setHistory([])
+    setSelected(null)
+    setOppStats({ sorted: 0, moves: 0, won: false })
+    if (multi.mode === 'online') {
+      multi.sendAction({ type: 'reset', deal: fresh })
+    }
+  }
 
   const drawFromStock = () => {
     setSelected(null)
-    setGame(prev => {
+    commitGameChange(prev => {
       if (prev.stock.length === 0) {
         if (prev.waste.length === 0) return prev
         return {
@@ -1268,7 +1379,9 @@ export function SolitaireGame() {
     const expectedRank = pile.length + 1
     if (card.rank !== expectedRank) return false
 
-    setGame(prev => {
+    commitGameChange(prev => {
+      const curPile = prev.foundations[fIdx]
+      if (card.rank !== curPile.length + 1) return prev
       const nextFound = prev.foundations.map((f, idx) => idx === fIdx ? [...f, card] : f)
       const nextWaste = sourceZone === 'waste' ? prev.waste.slice(0, -1) : prev.waste
       const nextTab = prev.tableau.map((col, idx) => {
@@ -1285,19 +1398,58 @@ export function SolitaireGame() {
     return true
   }
 
+  const handleAutoFinish = () => {
+    commitGameChange(prev => {
+      let cur = {
+        ...prev,
+        foundations: prev.foundations.map(f => [...f]),
+        tableau: prev.tableau.map(c => [...c]),
+        waste: [...prev.waste],
+        stock: [...prev.stock]
+      }
+      let movedAny = true
+      let extraMoves = 0
+      while (movedAny) {
+        movedAny = false
+        if (cur.waste.length > 0) {
+          const topW = cur.waste[cur.waste.length - 1]
+          if (topW.rank === cur.foundations[topW.suit].length + 1) {
+            cur.foundations[topW.suit].push(cur.waste.pop())
+            movedAny = true
+            extraMoves += 1
+          }
+        }
+        for (let cIdx = 0; cIdx < 7; cIdx++) {
+          const col = cur.tableau[cIdx]
+          if (col.length === 0) continue
+          const topC = col[col.length - 1]
+          if (topC.faceUp && topC.rank === cur.foundations[topC.suit].length + 1) {
+            cur.foundations[topC.suit].push(col.pop())
+            if (col.length > 0 && !col[col.length - 1].faceUp) {
+              col[col.length - 1] = { ...col[col.length - 1], faceUp: true }
+            }
+            movedAny = true
+            extraMoves += 1
+          }
+        }
+      }
+      if (extraMoves === 0) return prev
+      return { ...cur, moves: cur.moves + extraMoves }
+    })
+    setSelected(null)
+  }
+
   const handleSelectOrMoveTableau = (targetCol, targetCardIdx) => {
     if (!selected) {
       const colCards = game.tableau[targetCol]
       if (!colCards || colCards.length === 0) return
       const idx = targetCardIdx ?? colCards.length - 1
       if (!colCards[idx].faceUp) return
-      // Single click when at end also checks if directly tapping again can move to foundation
       setSelected({ zone: 'tableau', col: targetCol, idx })
       return
     }
 
     if (selected.zone === 'tableau' && selected.col === targetCol) {
-      // Tapping same top card tries quick move to foundation, else deselect
       const colCards = game.tableau[targetCol]
       if (selected.idx === colCards.length - 1) {
         if (tryMoveToFoundation(colCards[selected.idx], 'tableau', targetCol, selected.idx)) return
@@ -1324,7 +1476,6 @@ export function SolitaireGame() {
       : (destTop.faceUp && SUITS[lead.suit].isRed !== SUITS[destTop.suit].isRed && lead.rank === destTop.rank - 1)
 
     if (!canPlace) {
-      // Switch selection if clicking another face-up card
       if (destCol.length > 0 && destCol[targetCardIdx ?? destCol.length - 1]?.faceUp) {
         setSelected({ zone: 'tableau', col: targetCol, idx: targetCardIdx ?? destCol.length - 1 })
       } else {
@@ -1333,11 +1484,12 @@ export function SolitaireGame() {
       return
     }
 
-    setGame(prev => {
-      const nextWaste = selected.zone === 'waste' ? prev.waste.slice(0, -1) : prev.waste
+    const selSnap = { ...selected }
+    commitGameChange(prev => {
+      const nextWaste = selSnap.zone === 'waste' ? prev.waste.slice(0, -1) : prev.waste
       const nextTab = prev.tableau.map((col, idx) => {
-        if (selected.zone === 'tableau' && idx === selected.col) {
-          const remain = col.slice(0, selected.idx)
+        if (selSnap.zone === 'tableau' && idx === selSnap.col) {
+          const remain = col.slice(0, selSnap.idx)
           if (remain.length > 0 && !remain[remain.length - 1].faceUp) {
             remain[remain.length - 1] = { ...remain[remain.length - 1], faceUp: true }
           }
@@ -1355,6 +1507,7 @@ export function SolitaireGame() {
 
   const totalFoundation = game.foundations.reduce((acc, f) => acc + f.length, 0)
   const won = totalFoundation === 52
+  const allTableauFaceUp = game.stock.length === 0 && game.waste.length === 0 && game.tableau.every(col => col.every(c => c.faceUp))
   const selectedCard = selected
     ? (selected.zone === 'waste'
         ? game.waste[game.waste.length - 1]
@@ -1362,192 +1515,226 @@ export function SolitaireGame() {
     : null
 
   return (
-    <div style={{ width: '100%', maxWidth: '370px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: '13px', fontWeight: '800', color: 'var(--ink-strong)' }}>
-          Moves: {game.moves} • Sorted: {totalFoundation}/52
-        </span>
-        <button
-          type="button"
-          onClick={() => { setGame(createDeal()); setSelected(null) }}
-          style={{ padding: '6px 12px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}
-        >
-          ↻ New Deal
-        </button>
-      </div>
-      {selectedCard && (
-        <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#1d4ed8', background: 'rgba(37,99,235,0.08)', padding: '6px 10px', borderRadius: '8px', textAlign: 'center' }}>
-          Selected: {RANKS[selectedCard.rank - 1]}{SUITS[selectedCard.suit].symbol} — tap destination column or tap again for Foundation
+    <MultiplayerMenu title="♠️ Solitaire" soloLabel="🃏 Play Solo" friendLabel="🌐 Challenge a Friend (Invite)" multi={multi}>
+      <div style={{ width: '100%', maxWidth: '370px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {multi.mode === 'online' && (
+          <div style={{ background: 'linear-gradient(135deg, #0b1120, #172554)', color: '#fff', borderRadius: '14px', padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', fontWeight: '800' }}>
+            <span>You: {totalFoundation}/52 ({game.moves}m)</span>
+            <span>Friend: {oppStats.sorted}/52 ({oppStats.moves}m)</span>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+          <span style={{ fontSize: '13px', fontWeight: '800', color: 'var(--ink-strong)' }}>
+            Moves: {game.moves} • {totalFoundation}/52
+          </span>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            {allTableauFaceUp && !won && (
+              <button
+                type="button"
+                onClick={handleAutoFinish}
+                style={{ padding: '6px 10px', borderRadius: '999px', background: '#16a34a', color: '#fff', border: 'none', fontSize: '11.5px', fontWeight: '800', cursor: 'pointer' }}
+              >
+                ⚡ Auto-Finish
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={history.length === 0}
+              onClick={handleUndo}
+              style={{ padding: '6px 10px', borderRadius: '999px', background: 'var(--bg-card)', color: 'var(--ink-strong)', border: '1px solid var(--border)', fontSize: '11.5px', fontWeight: '700', cursor: history.length === 0 ? 'not-allowed' : 'pointer', opacity: history.length === 0 ? 0.45 : 1 }}
+            >
+              ↩ Undo
+            </button>
+            <button
+              type="button"
+              onClick={startNewDeal}
+              style={{ padding: '6px 11px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}
+            >
+              ↻ New Deal
+            </button>
+          </div>
         </div>
-      )}
+        {selectedCard && (
+          <div style={{ fontSize: '11.5px', fontWeight: '700', color: '#1d4ed8', background: 'rgba(37,99,235,0.08)', padding: '6px 10px', borderRadius: '8px', textAlign: 'center' }}>
+            Selected: {RANKS[selectedCard.rank - 1]}{SUITS[selectedCard.suit].symbol} — tap destination column or tap again for Foundation
+          </div>
+        )}
 
-      {/* Top Row: Stock, Waste & 4 Foundations */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' }}>
-        {/* Stock */}
-        <button
-          type="button"
-          onClick={drawFromStock}
-          style={{
-            height: '58px',
-            borderRadius: '8px',
-            border: '1.5px solid #334155',
-            background: game.stock.length > 0 ? 'linear-gradient(135deg, #0b1120, #1e3a8a)' : 'var(--bg-card)',
-            color: game.stock.length > 0 ? '#fff' : 'var(--ink-muted)',
-            fontSize: '14px',
-            fontWeight: '800',
-            cursor: 'pointer'
-          }}
-        >
-          {game.stock.length > 0 ? `🂠 ${game.stock.length}` : '↻'}
-        </button>
-
-        {/* Waste */}
-        {(() => {
-          const topWaste = game.waste[game.waste.length - 1]
-          const isSel = selected?.zone === 'waste'
-          return (
-            <button
-              type="button"
-              onClick={() => {
-                if (!topWaste) return
-                if (isSel) {
-                  if (tryMoveToFoundation(topWaste, 'waste')) return
-                  setSelected(null)
-                } else {
-                  setSelected({ zone: 'waste' })
-                }
-              }}
-              style={{
-                height: '58px',
-                borderRadius: '8px',
-                border: isSel ? '2.5px solid #2563eb' : '1px solid #cbd5e1',
-                background: topWaste ? '#fff' : 'var(--bg-card)',
-                color: topWaste ? SUITS[topWaste.suit].color : '#94a3b8',
-                fontWeight: '900',
-                fontSize: '13px',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: topWaste ? 'pointer' : 'default'
-              }}
-            >
-              {topWaste ? (
-                <>
-                  <span>{RANKS[topWaste.rank - 1]}</span>
-                  <span>{SUITS[topWaste.suit].symbol}</span>
-                </>
-              ) : '—'}
-            </button>
-          )
-        })()}
-
-        <div />
-
-        {/* Foundations */}
-        {game.foundations.map((pile, sIdx) => {
-          const top = pile[pile.length - 1]
-          return (
-            <button
-              key={sIdx}
-              type="button"
-              onClick={() => {
-                if (!selected) return
-                if (selected.zone === 'waste' && game.waste.length > 0) {
-                  tryMoveToFoundation(game.waste[game.waste.length - 1], 'waste')
-                } else if (selected.zone === 'tableau') {
-                  const colCards = game.tableau[selected.col]
-                  if (selected.idx === colCards.length - 1) {
-                    tryMoveToFoundation(colCards[selected.idx], 'tableau', selected.col, selected.idx)
-                  }
-                }
-              }}
-              style={{
-                height: '58px',
-                borderRadius: '8px',
-                border: '1.5px dashed #94a3b8',
-                background: top ? '#fff' : 'rgba(255,255,255,0.4)',
-                color: SUITS[sIdx].color,
-                fontWeight: '900',
-                fontSize: '13px',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer'
-              }}
-            >
-              {top ? `${RANKS[top.rank - 1]}${SUITS[top.suit].symbol}` : SUITS[sIdx].symbol}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Tableau 7 Columns */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', minHeight: '250px', alignItems: 'start' }}>
-        {game.tableau.map((col, colIdx) => (
-          <div
-            key={colIdx}
-            onClick={() => { if (col.length === 0) handleSelectOrMoveTableau(colIdx, 0) }}
+        {/* Top Row: Stock, Waste & 4 Foundations */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' }}>
+          {/* Stock */}
+          <button
+            type="button"
+            onClick={drawFromStock}
             style={{
-              minHeight: '180px',
-              display: 'flex',
-              flexDirection: 'column',
+              height: '58px',
               borderRadius: '8px',
-              border: col.length === 0 ? '1px dashed rgba(148,163,184,0.5)' : 'none'
+              border: '1.5px solid #334155',
+              background: game.stock.length > 0 ? 'linear-gradient(135deg, #0b1120, #1e3a8a)' : 'var(--bg-card)',
+              color: game.stock.length > 0 ? '#fff' : 'var(--ink-muted)',
+              fontSize: '14px',
+              fontWeight: '800',
+              cursor: 'pointer'
             }}
           >
-            {col.map((card, rowIdx) => {
-              const isSel = selected?.zone === 'tableau' && selected.col === colIdx && rowIdx >= selected.idx
-              return (
-                <button
-                  key={card.id}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleSelectOrMoveTableau(colIdx, rowIdx)
-                  }}
-                  style={{
-                    height: card.faceUp ? '44px' : '16px',
-                    marginTop: rowIdx === 0 ? 0 : (col[rowIdx - 1].faceUp ? '-22px' : '-4px'),
-                    borderRadius: '6px',
-                    border: isSel ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                    background: card.faceUp ? '#ffffff' : 'linear-gradient(135deg, #172554, #0f172a)',
-                    color: card.faceUp ? SUITS[card.suit].color : '#fff',
-                    fontSize: '11.5px',
-                    fontWeight: '900',
-                    padding: '2px',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    justifyContent: 'center',
-                    cursor: card.faceUp ? 'pointer' : 'default',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.12)',
-                    position: 'relative',
-                    zIndex: rowIdx + 1
-                  }}
-                >
-                  {card.faceUp ? `${RANKS[card.rank - 1]}${SUITS[card.suit].symbol}` : ''}
-                </button>
-              )
-            })}
-          </div>
-        ))}
-      </div>
+            {game.stock.length > 0 ? `🂠 ${game.stock.length}` : '↻'}
+          </button>
 
-      {won && (
-        <div style={{ padding: '14px', borderRadius: '14px', background: '#dcfce7', color: '#15803d', fontWeight: '800', textAlign: 'center' }}>
-          🎉 You Won Solitaire in {game.moves} moves!
+          {/* Waste */}
+          {(() => {
+            const topWaste = game.waste[game.waste.length - 1]
+            const isSel = selected?.zone === 'waste'
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!topWaste) return
+                  if (isSel) {
+                    if (tryMoveToFoundation(topWaste, 'waste')) return
+                    setSelected(null)
+                  } else {
+                    setSelected({ zone: 'waste' })
+                  }
+                }}
+                style={{
+                  height: '58px',
+                  borderRadius: '8px',
+                  border: isSel ? '2.5px solid #2563eb' : '1px solid #cbd5e1',
+                  background: topWaste ? '#fff' : 'var(--bg-card)',
+                  color: topWaste ? SUITS[topWaste.suit].color : '#94a3b8',
+                  fontWeight: '900',
+                  fontSize: '13px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: topWaste ? 'pointer' : 'default'
+                }}
+              >
+                {topWaste ? (
+                  <>
+                    <span>{RANKS[topWaste.rank - 1]}</span>
+                    <span>{SUITS[topWaste.suit].symbol}</span>
+                  </>
+                ) : '—'}
+              </button>
+            )
+          })()}
+
+          <div />
+
+          {/* Foundations */}
+          {game.foundations.map((pile, sIdx) => {
+            const top = pile[pile.length - 1]
+            return (
+              <button
+                key={sIdx}
+                type="button"
+                onClick={() => {
+                  if (!selected) return
+                  if (selected.zone === 'waste' && game.waste.length > 0) {
+                    tryMoveToFoundation(game.waste[game.waste.length - 1], 'waste')
+                  } else if (selected.zone === 'tableau') {
+                    const colCards = game.tableau[selected.col]
+                    if (selected.idx === colCards.length - 1) {
+                      tryMoveToFoundation(colCards[selected.idx], 'tableau', selected.col, selected.idx)
+                    }
+                  }
+                }}
+                style={{
+                  height: '58px',
+                  borderRadius: '8px',
+                  border: '1.5px dashed #94a3b8',
+                  background: top ? '#fff' : 'rgba(255,255,255,0.4)',
+                  color: SUITS[sIdx].color,
+                  fontWeight: '900',
+                  fontSize: '13px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer'
+                }}
+              >
+                {top ? `${RANKS[top.rank - 1]}${SUITS[top.suit].symbol}` : SUITS[sIdx].symbol}
+              </button>
+            )
+          })}
         </div>
-      )}
-    </div>
+
+        {/* Tableau 7 Columns */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', minHeight: '250px', alignItems: 'start' }}>
+          {game.tableau.map((col, colIdx) => (
+            <div
+              key={colIdx}
+              onClick={() => { if (col.length === 0) handleSelectOrMoveTableau(colIdx, 0) }}
+              style={{
+                minHeight: '180px',
+                display: 'flex',
+                flexDirection: 'column',
+                borderRadius: '8px',
+                border: col.length === 0 ? '1px dashed rgba(148,163,184,0.5)' : 'none'
+              }}
+            >
+              {col.map((card, rowIdx) => {
+                const isSel = selected?.zone === 'tableau' && selected.col === colIdx && rowIdx >= selected.idx
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleSelectOrMoveTableau(colIdx, rowIdx)
+                    }}
+                    style={{
+                      height: card.faceUp ? '44px' : '16px',
+                      marginTop: rowIdx === 0 ? 0 : (col[rowIdx - 1].faceUp ? '-22px' : '-4px'),
+                      borderRadius: '6px',
+                      border: isSel ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                      background: card.faceUp ? '#ffffff' : 'linear-gradient(135deg, #172554, #0f172a)',
+                      color: card.faceUp ? SUITS[card.suit].color : '#fff',
+                      fontSize: '11.5px',
+                      fontWeight: '900',
+                      padding: '2px',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      justifyContent: 'center',
+                      cursor: card.faceUp ? 'pointer' : 'default',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.12)',
+                      position: 'relative',
+                      zIndex: rowIdx + 1
+                    }}
+                  >
+                    {card.faceUp ? `${RANKS[card.rank - 1]}${SUITS[card.suit].symbol}` : ''}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+
+        {(won || oppStats.won) && (
+          <div style={{ padding: '16px', borderRadius: '16px', background: won ? '#dcfce7' : '#fee2e2', color: won ? '#15803d' : '#b91c1c', fontWeight: '800', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div>
+              {won
+                ? `🎉 You Won Solitaire in ${game.moves} moves!`
+                : `😞 Friend finished 52/52 in ${oppStats.moves} moves!`}
+            </div>
+            <button type="button" onClick={startNewDeal} style={{ padding: '10px 18px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontWeight: '800', cursor: 'pointer' }}>
+              Play Again
+            </button>
+          </div>
+        )}
+      </div>
+    </MultiplayerMenu>
   )
 }
 
 // ═══════════════════════════════════════════════════════
-// LUDO MINI GAME (You vs Bot)
+// LUDO MINI GAME (Play vs Bot OR Invitable Play vs Friend)
 // ═══════════════════════════════════════════════════════
-export function LudoGame() {
-  // 28-step outer loop coordinates on a 9x9 mobile grid + home finish
+export function LudoGame({ initialRoomCode = '' } = {}) {
   const TRACK = [
     [0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0],
     [8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[8,8],
@@ -1556,15 +1743,11 @@ export function LudoGame() {
   ]
   const TRACK_LEN = TRACK.length // 32 cells
   const SAFE_INDICES = new Set([0, 8, 16, 24])
-  const PLAYERS = [
-    { name: 'You', color: '#ef4444', startIdx: 0, homeEmoji: '🔴' },
-    { name: 'Caseily Bot', color: '#eab308', startIdx: 16, homeEmoji: '🟡' },
-  ]
+  const DICE_GLYPHS = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅']
 
-  // Start with Token #1 ready on Start cell so turn 1 is immediately playable; roll 6 to release tokens #2-#4
   const [tokens, setTokens] = React.useState([
-    [0, -1, -1, -1], // You (Red)
-    [0, -1, -1, -1], // Bot (Yellow)
+    [0, -1, -1, -1], // P1 Red
+    [0, -1, -1, -1], // P2 Yellow / Bot
   ])
   const [turn, setTurn] = React.useState(0)
   const [dice, setDice] = React.useState(null)
@@ -1573,11 +1756,43 @@ export function LudoGame() {
   const [winner, setWinner] = React.useState(null)
   const skipTimerRef = React.useRef(null)
 
+  const multi = useMultiplayerGame('ludo', (action) => {
+    if (action.type === 'move') {
+      setTokens(action.nextTokens)
+      setTurn(action.nextTurn)
+      setDice(action.rollVal)
+      setRolled(false)
+      setWinner(action.winner || null)
+      setStatusMsg(action.statusMsg || 'Your turn!')
+    } else if (action.type === 'skip') {
+      setDice(action.dice)
+      setTurn(action.nextTurn)
+      setRolled(false)
+      setStatusMsg(action.statusMsg || 'Opponent skipped — Your turn!')
+    } else if (action.type === 'reset') {
+      localReset()
+    }
+  }, { gameSlug: 'ludo', initialRoomCode })
+
+  const isOnline = multi.mode === 'online'
+  const myIdx = isOnline ? (multi.playerNum === 2 ? 1 : 0) : 0
+  const PLAYERS = [
+    { name: isOnline ? (myIdx === 0 ? 'You (P1)' : 'Friend (P1)') : 'You', color: '#ef4444', startIdx: 0, homeEmoji: '🔴' },
+    { name: isOnline ? (myIdx === 1 ? 'You (P2)' : 'Friend (P2)') : 'Caseily Bot', color: '#eab308', startIdx: 16, homeEmoji: '🟡' },
+  ]
+
   React.useEffect(() => {
     return () => {
       if (skipTimerRef.current) clearTimeout(skipTimerRef.current)
     }
   }, [])
+
+  React.useEffect(() => {
+    if (isOnline && multi.connected && multi.playersCount === 2 && multi.playerNum === 1) {
+      localReset()
+      multi.sendAction({ type: 'reset' })
+    }
+  }, [isOnline, multi.connected, multi.playersCount, multi.playerNum])
 
   const getBoardCell = (playerIdx, prog) => {
     if (prog < 0 || prog >= TRACK_LEN) return null
@@ -1622,46 +1837,62 @@ export function LudoGame() {
 
     setTokens(nextTokens)
 
-    if (nextTokens[pIdx].every(p => p === TRACK_LEN)) {
-      setWinner(PLAYERS[pIdx].name)
-      setStatusMsg(`🏆 ${PLAYERS[pIdx].name} wins Ludo!`)
+    const hasWon = nextTokens[pIdx].every(p => p === TRACK_LEN)
+    if (hasWon) {
+      const winName = PLAYERS[pIdx].name
+      const msg = `🏆 ${winName} wins Ludo!`
+      setWinner(winName)
+      setStatusMsg(msg)
       setRolled(false)
+      setDice(rollVal)
+      if (isOnline && pIdx === myIdx) {
+        multi.sendAction({ type: 'move', nextTokens, nextTurn: pIdx, rollVal, winner: winName, statusMsg: msg })
+      }
       return
     }
 
     const nextTurn = bonusTurn ? pIdx : 1 - pIdx
+    const msg = bonusTurn ? `${info} Roll again!` : `${info} — ${PLAYERS[nextTurn].name}'s turn`
     setTurn(nextTurn)
     setRolled(false)
     setDice(rollVal)
-    setStatusMsg(bonusTurn ? `${info} Roll again!` : `${info} — ${PLAYERS[nextTurn].name}'s turn`)
+    setStatusMsg(msg)
+    if (isOnline && pIdx === myIdx) {
+      multi.sendAction({ type: 'move', nextTokens, nextTurn, rollVal, winner: null, statusMsg: msg })
+    }
   }
 
   const handleRoll = () => {
-    if (winner || rolled || turn !== 0) return
+    if (winner || rolled || turn !== myIdx) return
     const val = Math.floor(Math.random() * 6) + 1
     setDice(val)
-    const valid = getValidTokenIndices(0, val, tokens)
+    const valid = getValidTokenIndices(myIdx, val, tokens)
     if (valid.length === 0) {
+      const nextTurn = 1 - myIdx
+      const skipText = `Rolled ${val} — no valid moves. ${PLAYERS[nextTurn].name}'s turn!`
       setRolled(true)
-      setStatusMsg(`Rolled ${val} — no valid moves. Bot's turn!`)
+      setStatusMsg(skipText)
       if (skipTimerRef.current) clearTimeout(skipTimerRef.current)
       skipTimerRef.current = setTimeout(() => {
-        setTurn(1)
+        setTurn(nextTurn)
         setRolled(false)
+        if (isOnline) {
+          multi.sendAction({ type: 'skip', dice: val, nextTurn, statusMsg: `${PLAYERS[myIdx].name} rolled ${val} (skipped) — ${PLAYERS[nextTurn].name}'s turn!` })
+        }
       }, 650)
       return
     }
     if (valid.length === 1) {
-      executeTokenMove(0, valid[0], val)
+      executeTokenMove(myIdx, valid[0], val)
       return
     }
     setRolled(true)
-    setStatusMsg(`Rolled ${val}! Tap a glowing red token to move`)
+    setStatusMsg(`Rolled ${val}! Tap a glowing ${myIdx === 0 ? 'red' : 'yellow'} token to move`)
   }
 
-  // Bot turn automation
+  // Bot turn automation in solo mode only
   React.useEffect(() => {
-    if (winner || turn !== 1) return
+    if (isOnline || winner || turn !== 1) return
     const t = setTimeout(() => {
       const val = Math.floor(Math.random() * 6) + 1
       setDice(val)
@@ -1672,7 +1903,6 @@ export function LudoGame() {
         setRolled(false)
         return
       }
-      // Smart bot prioritizes capture or home finish, else highest progress / spawn
       let pick = valid[0]
       for (const ti of valid) {
         const nextP = tokens[1][ti] === -1 ? 0 : tokens[1][ti] + val
@@ -1685,9 +1915,9 @@ export function LudoGame() {
       executeTokenMove(1, pick, val, tokens)
     }, 650)
     return () => clearTimeout(t)
-  }, [turn, winner, tokens])
+  }, [isOnline, turn, winner, tokens])
 
-  const resetLudo = () => {
+  const localReset = () => {
     if (skipTimerRef.current) clearTimeout(skipTimerRef.current)
     setTokens([[0, -1, -1, -1], [0, -1, -1, -1]])
     setTurn(0)
@@ -1697,194 +1927,222 @@ export function LudoGame() {
     setStatusMsg('Tap Roll Dice to start!')
   }
 
+  const resetLudo = () => {
+    localReset()
+    if (isOnline) multi.sendAction({ type: 'reset' })
+  }
+
   const RED_BASE_SLOTS = [[1, 1], [3, 1], [1, 3], [3, 3]]
   const BOT_BASE_SLOTS = [[5, 5], [7, 5], [5, 7], [7, 7]]
-  const validPlayerMoves = turn === 0 && rolled && dice ? new Set(getValidTokenIndices(0, dice, tokens)) : new Set()
+  const validPlayerMoves = turn === myIdx && rolled && dice ? new Set(getValidTokenIndices(myIdx, dice, tokens)) : new Set()
 
   return (
-    <div style={{ width: '100%', maxWidth: '340px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
-      <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: '800', color: 'var(--ink-strong)' }}>
-        <span>🔴 You: {tokens[0].filter(p => p === TRACK_LEN).length}/4</span>
-        <span>🟡 Bot: {tokens[1].filter(p => p === TRACK_LEN).length}/4</span>
-        <button type="button" onClick={resetLudo} style={{ padding: '5px 10px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}>Reset</button>
-      </div>
-
-      {/* 9x9 Visual Ludo Grid */}
-      <div style={{
-        width: '100%',
-        aspectRatio: '1/1',
-        display: 'grid',
-        gridTemplateColumns: 'repeat(9, 1fr)',
-        gridTemplateRows: 'repeat(9, 1fr)',
-        gap: '2px',
-        padding: '6px',
-        borderRadius: '18px',
-        background: '#0f172a',
-        border: '2px solid #1e3a8a',
-        boxSizing: 'border-box'
-      }}>
-        {Array.from({ length: 81 }, (_, flat) => {
-          const x = flat % 9
-          const y = Math.floor(flat / 9)
-          const trackIdx = TRACK.findIndex(([tx, ty]) => tx === x && ty === y)
-          const isCenter = x === 4 && y === 4
-          const isRedHomeBox = x >= 1 && x <= 3 && y >= 1 && y <= 3
-          const isBotHomeBox = x >= 5 && x <= 7 && y >= 5 && y <= 7
-          const redBaseIdx = RED_BASE_SLOTS.findIndex(([bx, by]) => bx === x && by === y)
-          const botBaseIdx = BOT_BASE_SLOTS.findIndex(([bx, by]) => bx === x && by === y)
-          const hasRedBaseToken = redBaseIdx !== -1 && tokens[0][redBaseIdx] === -1
-          const hasBotBaseToken = botBaseIdx !== -1 && tokens[1][botBaseIdx] === -1
-          const canReleaseBoardBase = hasRedBaseToken && validPlayerMoves.has(redBaseIdx)
-
-          const tokensHere = []
-          if (trackIdx !== -1) {
-            PLAYERS.forEach((_, pIdx) => {
-              tokens[pIdx].forEach((prog, tIdx) => {
-                if (prog >= 0 && prog < TRACK_LEN && getBoardCell(pIdx, prog) === trackIdx) {
-                  tokensHere.push({ pIdx, tIdx })
-                }
-              })
-            })
-          }
-
-          return (
-            <div
-              key={flat}
-              style={{
-                borderRadius: '5px',
-                background: isCenter
-                  ? 'linear-gradient(135deg, #ef4444 0%, #eab308 100%)'
-                  : trackIdx === 0
-                    ? 'rgba(239,68,68,0.35)'
-                    : trackIdx === 16
-                      ? 'rgba(234,179,8,0.35)'
-                      : trackIdx !== -1
-                        ? (SAFE_INDICES.has(trackIdx) ? 'rgba(59,130,246,0.3)' : 'rgba(255,255,255,0.12)')
-                        : isRedHomeBox
-                          ? 'rgba(239,68,68,0.18)'
-                          : isBotHomeBox
-                            ? 'rgba(234,179,8,0.18)'
-                            : 'rgba(15,23,42,0.45)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '12px',
-                position: 'relative',
-                flexWrap: 'wrap'
-              }}
-            >
-              {isCenter && <span style={{ fontSize: '14px' }}>🏁</span>}
-              {SAFE_INDICES.has(trackIdx) && tokensHere.length === 0 && <span style={{ fontSize: '9px', opacity: 0.75, color: '#fff' }}>★</span>}
-              {hasRedBaseToken && (
-                <button
-                  type="button"
-                  disabled={!canReleaseBoardBase}
-                  onClick={() => canReleaseBoardBase && executeTokenMove(0, redBaseIdx, dice)}
-                  style={{
-                    width: '18px',
-                    height: '18px',
-                    borderRadius: '50%',
-                    background: '#ef4444',
-                    border: canReleaseBoardBase ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.8)',
-                    boxShadow: canReleaseBoardBase ? '0 0 8px #ffffff' : 'none',
-                    padding: 0,
-                    cursor: canReleaseBoardBase ? 'pointer' : 'default'
-                  }}
-                />
-              )}
-              {hasBotBaseToken && (
-                <div
-                  style={{
-                    width: '18px',
-                    height: '18px',
-                    borderRadius: '50%',
-                    background: '#eab308',
-                    border: '1.5px solid rgba(255,255,255,0.8)'
-                  }}
-                />
-              )}
-              {tokensHere.map(({ pIdx, tIdx }) => {
-                const canTap = pIdx === 0 && validPlayerMoves.has(tIdx)
-                return (
-                  <button
-                    key={`${pIdx}-${tIdx}`}
-                    type="button"
-                    disabled={!canTap}
-                    onClick={() => canTap && executeTokenMove(0, tIdx, dice)}
-                    style={{
-                      width: tokensHere.length > 1 ? '11px' : '18px',
-                      height: tokensHere.length > 1 ? '11px' : '18px',
-                      borderRadius: '50%',
-                      background: PLAYERS[pIdx].color,
-                      border: canTap ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.85)',
-                      boxShadow: canTap ? '0 0 8px #ffffff' : 'none',
-                      padding: 0,
-                      cursor: canTap ? 'pointer' : 'default'
-                    }}
-                  />
-                )
-              })}
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Base Tokens & Dice Controls */}
-      <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', background: 'var(--bg-card)', padding: '12px', borderRadius: '16px', border: '1px solid var(--border)' }}>
-        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-          <span style={{ fontSize: '11.5px', fontWeight: '800', color: 'var(--ink-muted)' }}>Base:</span>
-          {tokens[0].map((prog, tIdx) => {
-            if (prog !== -1) return null
-            const canRelease = validPlayerMoves.has(tIdx)
-            return (
-              <button
-                key={tIdx}
-                type="button"
-                disabled={!canRelease}
-                onClick={() => canRelease && executeTokenMove(0, tIdx, dice)}
-                style={{
-                  width: '24px',
-                  height: '24px',
-                  borderRadius: '50%',
-                  background: '#ef4444',
-                  color: '#fff',
-                  border: canRelease ? '2.5px solid #0f172a' : '1px solid #fff',
-                  boxShadow: canRelease ? '0 0 8px rgba(239,68,68,0.8)' : 'none',
-                  fontSize: '10px',
-                  fontWeight: '900',
-                  cursor: canRelease ? 'pointer' : 'default'
-                }}
-              >
-                {tIdx + 1}
-              </button>
-            )
-          })}
-          {tokens[0].every(p => p !== -1) && <span style={{ fontSize: '11.5px', color: 'var(--ink-faint)' }}>All active</span>}
+    <MultiplayerMenu title="🎲 Ludo" soloLabel="🤖 Play vs Bot" friendLabel="🌐 Play vs Friend (Invite)" multi={multi}>
+      <div style={{ width: '100%', maxWidth: '340px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+        <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', fontWeight: '800', color: 'var(--ink-strong)' }}>
+          <span style={{ color: turn === 0 ? '#ef4444' : 'var(--ink-strong)' }}>🔴 {PLAYERS[0].name}: {tokens[0].filter(p => p === TRACK_LEN).length}/4</span>
+          <span style={{ color: turn === 1 ? '#ca8a04' : 'var(--ink-strong)' }}>🟡 {PLAYERS[1].name}: {tokens[1].filter(p => p === TRACK_LEN).length}/4</span>
+          <button type="button" onClick={resetLudo} style={{ padding: '5px 10px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}>Reset</button>
         </div>
 
-        <button
-          type="button"
-          disabled={turn !== 0 || rolled || !!winner}
-          onClick={handleRoll}
-          style={{
-            padding: '10px 18px',
-            borderRadius: '999px',
-            background: turn === 0 && !rolled && !winner ? 'linear-gradient(135deg, #0b1120, #1e3a8a)' : '#cbd5e1',
-            color: '#fff',
-            border: 'none',
-            fontWeight: '800',
-            fontSize: '13.5px',
-            cursor: turn === 0 && !rolled && !winner ? 'pointer' : 'not-allowed'
-          }}
-        >
-          🎲 {winner ? 'Game Over' : turn === 1 ? `Bot (${dice ?? '…'})` : rolled ? `Pick Token (${dice})` : 'Roll Dice'}
-        </button>
-      </div>
+        {/* 9x9 Visual Ludo Grid */}
+        <div style={{
+          width: '100%',
+          aspectRatio: '1/1',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(9, 1fr)',
+          gridTemplateRows: 'repeat(9, 1fr)',
+          gap: '2px',
+          padding: '6px',
+          borderRadius: '18px',
+          background: '#0f172a',
+          border: '2px solid #1e3a8a',
+          boxSizing: 'border-box'
+        }}>
+          {Array.from({ length: 81 }, (_, flat) => {
+            const x = flat % 9
+            const y = Math.floor(flat / 9)
+            const trackIdx = TRACK.findIndex(([tx, ty]) => tx === x && ty === y)
+            const isCenter = x === 4 && y === 4
+            const isRedHomeBox = x >= 1 && x <= 3 && y >= 1 && y <= 3
+            const isBotHomeBox = x >= 5 && x <= 7 && y >= 5 && y <= 7
+            const redBaseIdx = RED_BASE_SLOTS.findIndex(([bx, by]) => bx === x && by === y)
+            const botBaseIdx = BOT_BASE_SLOTS.findIndex(([bx, by]) => bx === x && by === y)
+            const hasRedBaseToken = redBaseIdx !== -1 && tokens[0][redBaseIdx] === -1
+            const hasBotBaseToken = botBaseIdx !== -1 && tokens[1][botBaseIdx] === -1
+            const canReleaseRedBase = hasRedBaseToken && myIdx === 0 && validPlayerMoves.has(redBaseIdx)
+            const canReleaseBotBase = hasBotBaseToken && myIdx === 1 && validPlayerMoves.has(botBaseIdx)
 
-      <div style={{ fontSize: '12.5px', fontWeight: '700', color: 'var(--ink-strong)', textAlign: 'center' }}>
-        {statusMsg}
+            const tokensHere = []
+            if (trackIdx !== -1) {
+              PLAYERS.forEach((_, pIdx) => {
+                tokens[pIdx].forEach((prog, tIdx) => {
+                  if (prog >= 0 && prog < TRACK_LEN && getBoardCell(pIdx, prog) === trackIdx) {
+                    tokensHere.push({ pIdx, tIdx })
+                  }
+                })
+              })
+            }
+
+            return (
+              <div
+                key={flat}
+                style={{
+                  borderRadius: '5px',
+                  background: isCenter
+                    ? 'linear-gradient(135deg, #ef4444 0%, #eab308 100%)'
+                    : trackIdx === 0
+                      ? 'rgba(239,68,68,0.35)'
+                      : trackIdx === 16
+                        ? 'rgba(234,179,8,0.35)'
+                        : trackIdx !== -1
+                          ? (SAFE_INDICES.has(trackIdx) ? 'rgba(59,130,246,0.3)' : 'rgba(255,255,255,0.12)')
+                          : isRedHomeBox
+                            ? 'rgba(239,68,68,0.18)'
+                            : isBotHomeBox
+                              ? 'rgba(234,179,8,0.18)'
+                              : 'rgba(15,23,42,0.45)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '12px',
+                  position: 'relative',
+                  flexWrap: 'wrap'
+                }}
+              >
+                {isCenter && <span style={{ fontSize: '14px' }}>🏁</span>}
+                {SAFE_INDICES.has(trackIdx) && tokensHere.length === 0 && <span style={{ fontSize: '9px', opacity: 0.75, color: '#fff' }}>★</span>}
+                {hasRedBaseToken && (
+                  <button
+                    type="button"
+                    disabled={!canReleaseRedBase}
+                    onClick={() => canReleaseRedBase && executeTokenMove(0, redBaseIdx, dice)}
+                    style={{
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '50%',
+                      background: '#ef4444',
+                      border: canReleaseRedBase ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.8)',
+                      boxShadow: canReleaseRedBase ? '0 0 8px #ffffff' : 'none',
+                      padding: 0,
+                      cursor: canReleaseRedBase ? 'pointer' : 'default'
+                    }}
+                  />
+                )}
+                {hasBotBaseToken && (
+                  <button
+                    type="button"
+                    disabled={!canReleaseBotBase}
+                    onClick={() => canReleaseBotBase && executeTokenMove(1, botBaseIdx, dice)}
+                    style={{
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '50%',
+                      background: '#eab308',
+                      border: canReleaseBotBase ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.8)',
+                      boxShadow: canReleaseBotBase ? '0 0 8px #ffffff' : 'none',
+                      padding: 0,
+                      cursor: canReleaseBotBase ? 'pointer' : 'default'
+                    }}
+                  />
+                )}
+                {tokensHere.map(({ pIdx, tIdx }) => {
+                  const canTap = pIdx === myIdx && validPlayerMoves.has(tIdx)
+                  return (
+                    <button
+                      key={`${pIdx}-${tIdx}`}
+                      type="button"
+                      disabled={!canTap}
+                      onClick={() => canTap && executeTokenMove(myIdx, tIdx, dice)}
+                      style={{
+                        width: tokensHere.length > 1 ? '11px' : '18px',
+                        height: tokensHere.length > 1 ? '11px' : '18px',
+                        borderRadius: '50%',
+                        background: PLAYERS[pIdx].color,
+                        border: canTap ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.85)',
+                        boxShadow: canTap ? '0 0 8px #ffffff' : 'none',
+                        padding: 0,
+                        cursor: canTap ? 'pointer' : 'default'
+                      }}
+                    />
+                  )
+                })}
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Base Tokens & Dice Controls */}
+        <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', background: 'var(--bg-card)', padding: '12px', borderRadius: '16px', border: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <span style={{ fontSize: '11.5px', fontWeight: '800', color: 'var(--ink-muted)' }}>Base:</span>
+            {tokens[myIdx].map((prog, tIdx) => {
+              if (prog !== -1) return null
+              const canRelease = validPlayerMoves.has(tIdx)
+              return (
+                <button
+                  key={tIdx}
+                  type="button"
+                  disabled={!canRelease}
+                  onClick={() => canRelease && executeTokenMove(myIdx, tIdx, dice)}
+                  style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '50%',
+                    background: PLAYERS[myIdx].color,
+                    color: '#fff',
+                    border: canRelease ? '2.5px solid #0f172a' : '1px solid #fff',
+                    boxShadow: canRelease ? '0 0 8px rgba(239,68,68,0.8)' : 'none',
+                    fontSize: '10px',
+                    fontWeight: '900',
+                    cursor: canRelease ? 'pointer' : 'default'
+                  }}
+                >
+                  {tIdx + 1}
+                </button>
+              )
+            })}
+            {tokens[myIdx].every(p => p !== -1) && <span style={{ fontSize: '11.5px', color: 'var(--ink-faint)' }}>All active</span>}
+          </div>
+
+          <button
+            type="button"
+            disabled={turn !== myIdx || rolled || !!winner}
+            onClick={handleRoll}
+            style={{
+              padding: '10px 18px',
+              borderRadius: '999px',
+              background: turn === myIdx && !rolled && !winner ? 'linear-gradient(135deg, #0b1120, #1e3a8a)' : '#cbd5e1',
+              color: '#fff',
+              border: 'none',
+              fontWeight: '800',
+              fontSize: '13.5px',
+              cursor: turn === myIdx && !rolled && !winner ? 'pointer' : 'not-allowed',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            <span style={{ fontSize: '16px' }}>{dice ? DICE_GLYPHS[dice] : '🎲'}</span>
+            <span>{winner ? 'Game Over' : turn !== myIdx ? `${PLAYERS[turn].name} (${dice ?? '…'})` : rolled ? `Pick Token (${dice})` : 'Roll Dice'}</span>
+          </button>
+        </div>
+
+        <div style={{ fontSize: '12.5px', fontWeight: '700', color: 'var(--ink-strong)', textAlign: 'center' }}>
+          {statusMsg}
+        </div>
+
+        {winner && (
+          <button
+            type="button"
+            onClick={resetLudo}
+            style={{ width: '100%', padding: '11px', borderRadius: '999px', background: '#16a34a', color: '#fff', border: 'none', fontWeight: '800', cursor: 'pointer', fontSize: '13.5px' }}
+          >
+            🔄 Play Again
+          </button>
+        )}
       </div>
-    </div>
+    </MultiplayerMenu>
   )
 }
 

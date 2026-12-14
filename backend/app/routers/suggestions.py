@@ -78,15 +78,6 @@ async def create_suggestion(payload: SuggestionCreate):
     local_items.insert(0, dict(doc))
     _save_local_suggestions(local_items)
 
-    publish_notification(
-        title="New Suggestion Box Entry",
-        text=f"{clean_name}: {clean_message[:100]}",
-        category="suggestion",
-        route="/admin",
-        actor=clean_name,
-        icon="💡",
-    )
-
     return {"success": True, "suggestion": doc}
 
 

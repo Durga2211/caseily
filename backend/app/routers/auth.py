@@ -137,15 +137,6 @@ async def signup(user: UserCreate):
 
     users_collection.insert_one(new_user)
 
-    publish_notification(
-        title="New Sign-Up Request",
-        text=f"{clean_emoji} {clean_name} (@{clean_username or clean_phone}) requested access",
-        category="auth",
-        route="/admin",
-        actor=clean_name,
-        icon=clean_emoji,
-    )
-
     return UserResponse(
         id=user_id,
         name=clean_name,
@@ -191,14 +182,6 @@ async def login(user: UserLogin):
 
     member_name = db_user.get("name", "Member")
     member_emoji = db_user.get("emoji") or "😎"
-    publish_notification(
-        title="Member Signed In",
-        text=f"{member_emoji} {member_name} logged into Caseily Insider",
-        category="auth",
-        route="/",
-        actor=member_name,
-        icon=member_emoji,
-    )
 
     return UserResponse(
         id=str(db_user.get("id", db_user.get("_id", ""))),

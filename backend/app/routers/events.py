@@ -99,6 +99,67 @@ class StageMessage(BaseModel):
     author_emoji: Optional[str] = "😎"
 
 STAGE_REACTIONS_FALLBACK: dict[str, dict[str, int]] = {}
+STAGE_STATUS_FALLBACK: dict[str, object] = {"is_open": False, "updated_at": None}
+
+
+def _get_stage_status_doc() -> dict:
+    if stage_messages_collection is not None:
+        try:
+            doc = stage_messages_collection.find_one({"id": "stage_config"}, {"_id": 0})
+            if doc:
+                return {"is_open": bool(doc.get("is_open", False)), "updated_at": doc.get("updated_at")}
+        except Exception:
+            pass
+    return dict(STAGE_STATUS_FALLBACK)
+
+
+@router.get("/stage/status")
+async def get_stage_status():
+    """Return whether Admin currently has Open Mic Stage open or closed."""
+    return _get_stage_status_doc()
+
+
+@router.post("/admin/stage/status")
+async def set_stage_status(payload: dict, _=Depends(_require_admin)):
+    """Admin-only control to open or close the Open Mic Stage."""
+    is_open = bool(payload.get("is_open", False))
+    now_iso = datetime.utcnow().isoformat() + "Z"
+    STAGE_STATUS_FALLBACK["is_open"] = is_open
+    STAGE_STATUS_FALLBACK["updated_at"] = now_iso
+
+    if stage_messages_collection is not None:
+        try:
+            stage_messages_collection.update_one(
+                {"id": "stage_config"},
+                {"$set": {"id": "stage_config", "is_open": is_open, "updated_at": now_iso}},
+                upsert=True,
+            )
+        except Exception:
+            pass
+
+    if is_open:
+        publish_notification(
+            title="🎙️ Open Mic Stage is Live!",
+            text="Admin opened the Stage — tap to join & chat now!",
+            category="event",
+            route="/explore",
+            actor="CASEILYplus+",
+            icon="🎙️",
+        )
+    return {"success": True, "is_open": is_open, "updated_at": now_iso}
+
+
+@router.delete("/admin/events/{event_id}/messages")
+async def clear_stage_messages(event_id: str, _=Depends(_require_admin)):
+    """Admin action to clear all chat messages in a Stage room."""
+    deleted_count = 0
+    if stage_messages_collection is not None:
+        try:
+            res = stage_messages_collection.delete_many({"event_id": event_id, "id": {"$not": {"$regex": "^reactions_|^stage_config$"}}})
+            deleted_count = res.deleted_count
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Failed to clear chat: {exc}")
+    return {"success": True, "deleted_count": deleted_count}
 
 
 @router.get("/events/{event_id}/messages")
@@ -121,6 +182,9 @@ async def get_stage_messages(event_id: str):
 async def add_stage_message(event_id: str, message: StageMessage):
     if stage_messages_collection is None:
         raise HTTPException(status_code=500, detail="Database not configured")
+    stage_state = _get_stage_status_doc()
+    if not stage_state.get("is_open", False):
+        raise HTTPException(status_code=403, detail="Open Mic Stage is currently closed by admin")
     msg_id = str(uuid.uuid4())[:8]
     new_msg = {
         "id": msg_id,

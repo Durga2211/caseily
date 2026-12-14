@@ -106,14 +106,6 @@ async def request_screening(payload: ScreeningCreate):
     items.insert(0, dict(doc))
     _save_local(items)
 
-    publish_notification(
-        title="New Screening Request",
-        text=f"{clean_host} requested to screen: {clean_title}",
-        category="screening",
-        route="/admin",
-        actor=clean_host,
-        icon="🎬",
-    )
     return {"success": True, "screening": doc}
 
 
@@ -141,6 +133,7 @@ async def admin_create_screening(payload: ScreeningCreate, _: bool = Depends(_re
     if not clean_title or not clean_url:
         raise HTTPException(status_code=400, detail="Screening title and video link are required")
 
+    now_iso = datetime.utcnow().isoformat() + "Z"
     doc = {
         "id": uuid.uuid4().hex[:10],
         "title": clean_title[:120],
@@ -148,9 +141,10 @@ async def admin_create_screening(payload: ScreeningCreate, _: bool = Depends(_re
         "host_name": clean_host[:80],
         "description": (payload.description or "").strip()[:400],
         "status": "approved",
+        "started_at": now_iso,
         "reactions": dict(DEFAULT_REACTIONS),
         "comments": [],
-        "created_at": datetime.utcnow().isoformat() + "Z",
+        "created_at": now_iso,
     }
 
     if screenings_collection is not None:
@@ -184,11 +178,15 @@ async def update_screening_status(
         raise HTTPException(status_code=400, detail="Invalid status")
 
     updated_doc = None
+    fields_to_set = {"status": payload.status}
+    if payload.status == "approved":
+        fields_to_set["started_at"] = datetime.utcnow().isoformat() + "Z"
+
     if screenings_collection is not None:
         try:
             res = screenings_collection.update_one(
                 {"id": screening_id},
-                {"$set": {"status": payload.status}},
+                {"$set": fields_to_set},
             )
             if res.matched_count > 0:
                 updated_doc = screenings_collection.find_one({"id": screening_id}, {"_id": 0})
@@ -199,6 +197,8 @@ async def update_screening_status(
     for item in items:
         if item.get("id") == screening_id:
             item["status"] = payload.status
+            if "started_at" in fields_to_set:
+                item["started_at"] = fields_to_set["started_at"]
             if not updated_doc:
                 updated_doc = item
     _save_local(items)

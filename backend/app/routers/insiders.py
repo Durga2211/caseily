@@ -71,14 +71,6 @@ async def add_comment(post_id: str, request: Request):
     
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Post not found")
-    publish_notification(
-        title=f"{author} commented",
-        text=f"\"{str(text).strip()[:100]}\"",
-        category="comment",
-        route="/",
-        actor=str(author),
-        icon="💭",
-    )
     return {"success": True, "comment": new_comment}
 
 
@@ -133,16 +125,6 @@ async def public_create_insider_post(
     if insiders_collection is not None:
         insiders_collection.insert_one(post)
     post.pop("_id", None)
-
-    publish_notification(
-        title=f"{clean_author} posted",
-        text=clean_content[:110] or "Shared a new photo on Community Wall",
-        category="post",
-        route="/",
-        thumbnail=f"/uploads/{image_filenames[0]}" if image_filenames else None,
-        actor=clean_author,
-        icon="💬",
-    )
 
     return {"success": True, "message": "Post created successfully!", "post": post}
 

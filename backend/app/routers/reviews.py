@@ -110,19 +110,6 @@ async def submit_review(
     # Persist locally so it's doubly safe against database resets
     _backup_review_locally(review)
 
-    thumb = None
-    if photo_filename:
-        thumb = photo_filename if str(photo_filename).startswith("http") else f"/uploads/{photo_filename}"
-    publish_notification(
-        title="New Customer Review",
-        text=f"{name.strip()} rated {review['stars']}★ — {quote.strip()[:90]}",
-        category="review",
-        route="/reviews",
-        thumbnail=thumb,
-        actor=name.strip(),
-        icon="⭐",
-    )
-    
     # ensure it's JSON serializable when returning
     review.pop("_id", None)
     return {"success": True, "message": "Review submitted successfully!", "id": review_id}
