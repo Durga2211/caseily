@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime
 import os
+import re
 import uuid
 from app.db import (
     users_collection,
@@ -94,6 +95,34 @@ def _cleanup_post_media(post_doc: dict):
                 pass
 
 
+@router.get("/check-username")
+async def check_username_availability(username: str = Query(...), exclude_id: Optional[str] = Query(None)):
+    """Check whether a @username is valid and unused across all users."""
+    clean_handle = (username or "").strip().lstrip("@").lower()
+    if not clean_handle:
+        return {"available": False, "valid": False, "username": "", "reason": "Username is required"}
+    if not re.fullmatch(r"[a-z0-9_.]{3,24}", clean_handle):
+        return {
+            "available": False,
+            "valid": False,
+            "username": clean_handle,
+            "reason": "Use 3–24 chars: lowercase letters, numbers, _ or ."
+        }
+    if users_collection is None:
+        return {"available": True, "valid": True, "username": clean_handle, "reason": ""}
+
+    q = {"username": clean_handle}
+    if exclude_id:
+        q["id"] = {"$ne": exclude_id}
+    exists = users_collection.find_one(q) is not None
+    return {
+        "available": not exists,
+        "valid": True,
+        "username": clean_handle,
+        "reason": "" if not exists else f"@{clean_handle} is already taken"
+    }
+
+
 @router.post("/signup", response_model=UserResponse)
 async def signup(user: UserCreate):
     if users_collection is None:
@@ -109,14 +138,20 @@ async def signup(user: UserCreate):
     clean_insta = (user.instagram_id or "").strip().lstrip("@")
     clean_emoji = (user.emoji or "😎").strip()[:8] or "😎"
 
-    if not clean_name or not clean_phone or not user.password:
-        raise HTTPException(status_code=400, detail="Name, phone, and password are required")
+    if not clean_name or not clean_phone or not user.password or not clean_username:
+        raise HTTPException(status_code=400, detail="Username, name, phone, and password are required")
+
+    if not re.fullmatch(r"[a-z0-9_.]{3,24}", clean_username):
+        raise HTTPException(
+            status_code=400,
+            detail="Username must be 3–24 characters using letters, numbers, underscore (_), or dot (.)"
+        )
 
     if users_collection.find_one({"phone": clean_phone}):
         raise HTTPException(status_code=400, detail="Phone number already registered")
 
-    if clean_username and users_collection.find_one({"username": clean_username}):
-        raise HTTPException(status_code=400, detail="User ID is already taken. Please choose another.")
+    if users_collection.find_one({"username": clean_username}):
+        raise HTTPException(status_code=400, detail=f"Username @{clean_username} is already taken. Please choose a unique username.")
 
     user_id = str(uuid.uuid4())
     new_user = {
@@ -126,6 +161,7 @@ async def signup(user: UserCreate):
         "password": user.password,
         "emoji": clean_emoji,
         "username": clean_username,
+        "username_locked": True,
         "email": clean_email,
         "phone_brand": clean_brand,
         "phone_model": clean_model,
@@ -223,12 +259,26 @@ async def update_own_profile(payload: ProfileUpdate):
     if payload.emoji is not None and payload.emoji.strip():
         updates["emoji"] = payload.emoji.strip()[:8]
     if payload.username is not None:
+        existing_handle = (db_user.get("username") or "").strip().lstrip("@").lower()
         next_handle = payload.username.strip().lstrip("@").lower()
-        if next_handle:
+        if existing_handle:
+            # Username is permanently locked once claimed
+            if next_handle and next_handle != existing_handle:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Username @{existing_handle} is permanently locked to your account and cannot be changed."
+                )
+        elif next_handle:
+            if not re.fullmatch(r"[a-z0-9_.]{3,24}", next_handle):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Username must be 3–24 characters using letters, numbers, underscore (_), or dot (.)"
+                )
             existing_other = users_collection.find_one({"username": next_handle, "id": {"$ne": db_user.get("id")}})
             if existing_other:
-                raise HTTPException(status_code=400, detail="User ID is already taken")
-        updates["username"] = next_handle
+                raise HTTPException(status_code=400, detail=f"Username @{next_handle} is already taken.")
+            updates["username"] = next_handle
+            updates["username_locked"] = True
     if payload.email is not None:
         updates["email"] = payload.email.strip()[:120]
     if payload.phone_brand is not None:

@@ -3781,6 +3781,8 @@ function App() {
   });
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
+  const [usernameStatus, setUsernameStatus] = useState({ checking: false, checkedFor: '', available: true, valid: true, reason: '' });
+  const [profileEditError, setProfileEditError] = useState('');
   const [profileDevices, setProfileDevices] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('caseily_profile_devices'));
@@ -3809,6 +3811,32 @@ function App() {
     setDiwaliToast(msg);
     setTimeout(() => setDiwaliToast(''), 3500);
   };
+
+  useEffect(() => {
+    if (!showAuthModal || authMode !== 'signup') {
+      setUsernameStatus({ checking: false, checkedFor: '', available: true, valid: true, reason: '' });
+      return;
+    }
+    const raw = (authForm.username || '').trim().replace(/^@/, '').toLowerCase();
+    if (!raw) {
+      setUsernameStatus({ checking: false, checkedFor: '', available: true, valid: true, reason: '' });
+      return;
+    }
+    setUsernameStatus(s => ({ ...s, checking: true }));
+    const timer = setTimeout(() => {
+      fetch(`${API_URL || ''}/api/auth/check-username?username=${encodeURIComponent(raw)}`)
+        .then(r => r.json())
+        .then(d => setUsernameStatus({
+          checking: false,
+          checkedFor: raw,
+          available: Boolean(d?.available),
+          valid: d?.valid !== false,
+          reason: d?.reason || ''
+        }))
+        .catch(() => setUsernameStatus({ checking: false, checkedFor: raw, available: true, valid: true, reason: '' }));
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [authForm.username, authMode, showAuthModal]);
 
   useEffect(() => {
     if (currentUser) {
@@ -7867,15 +7895,20 @@ function App() {
 
           const displayName = currentUser.name || 'Caseily Member';
           const userEmoji = currentUser.emoji || '😎';
-          const handleText = '@' + (currentUser.username || displayName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'member');
+          const lockedUsername = (currentUser.username || '').trim().replace(/^@/, '').toLowerCase();
+          const hasLockedUsername = Boolean(lockedUsername);
+          const handleText = '@' + (lockedUsername || displayName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'member');
           const { streak: userStreak, postedToday, userPostsCount } = computeDailyPostingStreak(insidersPosts, currentUser);
           const userFollowers = Number(currentUser.followers_count ?? currentUser.followers ?? 0);
           const userOrders = Number(currentUser.orders_count ?? currentUser.ordersCount ?? 0);
 
           const saveProfileChanges = async (e) => {
             e.preventDefault();
+            setProfileEditError('');
             const nextName = profileEditDraft.name.trim() || displayName;
-            const nextUsername = profileEditDraft.username.trim().replace(/^@/, '') || handleText.slice(1);
+            const claimedHandle = hasLockedUsername
+              ? lockedUsername
+              : profileEditDraft.username.trim().replace(/^@/, '').toLowerCase();
             const nextEmoji = profileEditDraft.emoji || userEmoji;
             const parsedDevices = profileEditDraft.devicesText
               .split(',')
@@ -7886,7 +7919,7 @@ function App() {
               id: currentUser.id,
               phone: currentUser.phone,
               name: nextName,
-              username: nextUsername,
+              username: claimedHandle,
               emoji: nextEmoji,
               email: profileEditDraft.email,
               phone_brand: profileEditDraft.phone_brand,
@@ -7895,24 +7928,27 @@ function App() {
               instagram_id: profileEditDraft.instagram_id
             };
 
-            setCurrentUser(prev => prev ? { ...prev, ...updatedPayload } : prev);
-            if (parsedDevices.length > 0) {
-              setProfileDevices(parsedDevices);
-              try { localStorage.setItem('caseily_profile_devices', JSON.stringify(parsedDevices)); } catch {}
-            }
-
             try {
               const res = await fetch(`${API_URL || ''}/api/auth/profile`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(updatedPayload)
               });
-              if (res.ok) {
-                const fresh = await res.json();
-                setCurrentUser(fresh);
-                showWallToast('✓ Profile updated!');
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                setProfileEditError(err.detail || 'Could not update profile');
+                return;
               }
-            } catch {}
+              const fresh = await res.json();
+              setCurrentUser(fresh);
+            } catch {
+              setCurrentUser(prev => prev ? { ...prev, ...updatedPayload } : prev);
+            }
+            if (parsedDevices.length > 0) {
+              setProfileDevices(parsedDevices);
+              try { localStorage.setItem('caseily_profile_devices', JSON.stringify(parsedDevices)); } catch {}
+            }
+            showWallToast('✓ Profile updated!');
             setActiveProfileSheet(null);
           };
 
@@ -7989,9 +8025,10 @@ function App() {
                     {/* Emoji Profile Avatar */}
                     <div
                       onClick={() => {
+                        setProfileEditError('');
                         setProfileEditDraft({
                           name: displayName,
-                          username: handleText.slice(1),
+                          username: lockedUsername,
                           emoji: userEmoji,
                           email: currentUser.email || '',
                           phone_brand: currentUser.phone_brand || '',
@@ -8056,9 +8093,10 @@ function App() {
                     <button
                       type="button"
                       onClick={() => {
+                        setProfileEditError('');
                         setProfileEditDraft({
                           name: displayName,
-                          username: handleText.slice(1),
+                          username: lockedUsername,
                           emoji: userEmoji,
                           email: currentUser.email || '',
                           phone_brand: currentUser.phone_brand || '',
@@ -8203,9 +8241,16 @@ function App() {
                         <div
                           key={idx}
                           onClick={() => {
+                            setProfileEditError('');
                             setProfileEditDraft({
                               name: displayName,
-                              username: handleText.slice(1),
+                              username: lockedUsername,
+                              emoji: userEmoji,
+                              email: currentUser.email || '',
+                              phone_brand: currentUser.phone_brand || '',
+                              phone_model: currentUser.phone_model || '',
+                              location: currentUser.location || '',
+                              instagram_id: currentUser.instagram_id || '',
                               devicesText: profileDevices.join(', ')
                             });
                             setActiveProfileSheet('edit');
@@ -8472,8 +8517,23 @@ function App() {
                             ))}
                           </div>
                         </div>
+                        {profileEditError && (
+                          <div style={{ padding: '8px 10px', borderRadius: '10px', background: '#fee2e2', color: '#dc2626', fontSize: '12.5px', fontWeight: '700' }}>
+                            {profileEditError}
+                          </div>
+                        )}
                         <input type="text" value={profileEditDraft.name} onChange={e => setProfileEditDraft(d => ({ ...d, name: e.target.value }))} placeholder="Display name" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
-                        <input type="text" value={profileEditDraft.username} onChange={e => setProfileEditDraft(d => ({ ...d, username: e.target.value }))} placeholder="User ID (@handle)" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
+                        {hasLockedUsername ? (
+                          <div style={{ padding: '9px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', opacity: 0.8 }}>
+                            <span style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--ink-strong)' }}>@{lockedUsername}</span>
+                            <span style={{ fontSize: '11px', fontWeight: '800', color: '#16a34a', background: 'rgba(34,197,94,0.14)', padding: '2px 8px', borderRadius: '999px' }}>🔒 Locked Unique ID</span>
+                          </div>
+                        ) : (
+                          <div>
+                            <input type="text" value={profileEditDraft.username} onChange={e => setProfileEditDraft(d => ({ ...d, username: e.target.value.replace(/\s+/g, '').toLowerCase() }))} placeholder="Claim unique @username (locks once saved)" style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
+                            <div style={{ fontSize: '11px', color: 'var(--ink-muted)', marginTop: '4px', paddingLeft: '4px' }}>🔒 Once saved, your unique username is permanently locked to you.</div>
+                          </div>
+                        )}
                         <input type="email" value={profileEditDraft.email} onChange={e => setProfileEditDraft(d => ({ ...d, email: e.target.value }))} placeholder="Email ID" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13.5px' }} />
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                           <input type="text" value={profileEditDraft.phone_brand} onChange={e => setProfileEditDraft(d => ({ ...d, phone_brand: e.target.value }))} placeholder="Phone Company (e.g. Apple)" style={{ padding: '10px 12px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--bg-secondary)', color: 'var(--ink-strong)', fontSize: '13px' }} />
@@ -10423,7 +10483,18 @@ function App() {
                         ))}
                       </div>
                     </div>
-                    <input type="text" placeholder="Create Your User ID (e.g. caseily_fan) *" required value={authForm.username} onChange={e => setAuthForm(f => ({ ...f, username: e.target.value }))} style={{ padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                    <div>
+                      <input type="text" placeholder="Unique Username (e.g. caseily_fan) *" required value={authForm.username} onChange={e => setAuthForm(f => ({ ...f, username: e.target.value.replace(/\s+/g, '').toLowerCase() }))} style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', borderRadius: '12px', border: `1px solid ${usernameStatus.checkedFor && (!usernameStatus.available || !usernameStatus.valid) ? '#ef4444' : 'var(--border)'}`, fontSize: '14px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
+                      <div style={{ fontSize: '11.5px', fontWeight: '700', marginTop: '4px', paddingLeft: '4px', color: usernameStatus.checking ? 'var(--ink-muted)' : (!usernameStatus.checkedFor ? 'var(--ink-muted)' : (usernameStatus.available && usernameStatus.valid ? '#16a34a' : '#ef4444')) }}>
+                        {usernameStatus.checking
+                          ? 'Checking username availability...'
+                          : usernameStatus.checkedFor
+                            ? (usernameStatus.available && usernameStatus.valid
+                                ? `✓ @${usernameStatus.checkedFor} is unique & available (locks to your account)`
+                                : `✕ ${usernameStatus.reason || 'Unavailable username'}`)
+                            : '🔒 Unique @username — locked to your account'}
+                      </div>
+                    </div>
                     <input type="text" placeholder="Full Name *" required value={authForm.name} onChange={e => setAuthForm(f => ({ ...f, name: e.target.value }))} style={{ padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
                     <input type="email" placeholder="Email ID *" required value={authForm.email} onChange={e => setAuthForm(f => ({ ...f, email: e.target.value }))} style={{ padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
                   </>
@@ -10443,7 +10514,7 @@ function App() {
                 )}
                 <input type="password" placeholder="Password *" required value={authForm.password} onChange={e => setAuthForm(f => ({ ...f, password: e.target.value }))} style={{ padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--border)', fontSize: '14px', outline: 'none', background: 'var(--bg-default)', color: 'var(--ink-strong)' }} />
                 
-                <button type="submit" style={{ width: '100%', padding: '12px', borderRadius: '12px', background: '#172554', color: '#fff', fontWeight: '800', border: 'none', cursor: 'pointer', marginTop: '4px' }}>
+                <button type="submit" disabled={authMode === 'signup' && Boolean(usernameStatus.checkedFor) && (!usernameStatus.available || !usernameStatus.valid)} style={{ width: '100%', padding: '12px', borderRadius: '12px', background: '#172554', color: '#fff', fontWeight: '800', border: 'none', cursor: 'pointer', marginTop: '4px', opacity: authMode === 'signup' && Boolean(usernameStatus.checkedFor) && (!usernameStatus.available || !usernameStatus.valid) ? 0.55 : 1 }}>
                   {authMode === 'login' ? 'Log In' : 'Create Account'}
                 </button>
                 

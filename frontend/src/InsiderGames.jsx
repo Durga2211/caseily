@@ -1732,43 +1732,63 @@ export function SolitaireGame({ initialRoomCode = '' } = {}) {
 }
 
 // ═══════════════════════════════════════════════════════
-// LUDO MINI GAME (Play vs Bot OR Invitable Play vs Friend)
+// STANDARD 15x15 CLASSIC LUDO (vs Bot OR Invitable Friend)
 // ═══════════════════════════════════════════════════════
 export function LudoGame({ initialRoomCode = '' } = {}) {
-  const TRACK = [
-    [0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[6,0],[7,0],[8,0],
-    [8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[8,8],
-    [7,8],[6,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8],
-    [0,7],[0,6],[0,5],[0,4],[0,3],[0,2],[0,1],
+  // Standard 52-cell clockwise outer cross path [row, col] on a 15x15 grid
+  const MAIN_LOOP = [
+    [6,1],[6,2],[6,3],[6,4],[6,5],
+    [5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
+    [1,8],[2,8],[3,8],[4,8],[5,8],
+    [6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],
+    [8,13],[8,12],[8,11],[8,10],[8,9],
+    [9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],
+    [13,6],[12,6],[11,6],[10,6],[9,6],
+    [8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0],
   ]
-  const TRACK_LEN = TRACK.length // 32 cells
-  const SAFE_INDICES = new Set([0, 8, 16, 24])
+  const LOOP_LEN = MAIN_LOOP.length // 52
+  const GOAL_PROG = 56 // 0..50 main loop (51 steps), 51..55 home column (5 steps), 56 = Center Home Crown
+  const SAFE_LOOP_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47])
+  const START_SQUARES = { 0: '#ef4444', 13: '#22c55e', 26: '#eab308', 39: '#3b82f6' }
+  const HOME_STRETS = [
+    [[7,1],[7,2],[7,3],[7,4],[7,5]],       // Player 0: Red (left arm)
+    [[7,13],[7,12],[7,11],[7,10],[7,9]],   // Player 1: Yellow (right arm)
+  ]
+  const DECOR_STRETCH = {
+    green: [[1,7],[2,7],[3,7],[4,7],[5,7]],
+    blue: [[13,7],[12,7],[11,7],[10,7],[9,7]],
+  }
   const DICE_GLYPHS = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅']
 
+  // Classic standard Ludo: all 4 tokens start in Corner Home Yard (-1); roll 6 to enter Start square (0)
   const [tokens, setTokens] = React.useState([
-    [0, -1, -1, -1], // P1 Red
-    [0, -1, -1, -1], // P2 Yellow / Bot
+    [-1, -1, -1, -1], // P1 Red
+    [-1, -1, -1, -1], // P2 Yellow / Bot
   ])
   const [turn, setTurn] = React.useState(0)
   const [dice, setDice] = React.useState(null)
+  const [sixStreak, setSixStreak] = React.useState(0)
   const [rolled, setRolled] = React.useState(false)
-  const [statusMsg, setStatusMsg] = React.useState('Tap Roll Dice to start!')
+  const [rollingAnim, setRollingAnim] = React.useState(false)
+  const [statusMsg, setStatusMsg] = React.useState('Tap Roll Dice — roll 6 to release a token!')
   const [winner, setWinner] = React.useState(null)
-  const skipTimerRef = React.useRef(null)
+  const timerRef = React.useRef(null)
 
   const multi = useMultiplayerGame('ludo', (action) => {
     if (action.type === 'move') {
       setTokens(action.nextTokens)
       setTurn(action.nextTurn)
       setDice(action.rollVal)
+      setSixStreak(action.nextSixStreak || 0)
       setRolled(false)
       setWinner(action.winner || null)
       setStatusMsg(action.statusMsg || 'Your turn!')
     } else if (action.type === 'skip') {
       setDice(action.dice)
       setTurn(action.nextTurn)
+      setSixStreak(0)
       setRolled(false)
-      setStatusMsg(action.statusMsg || 'Opponent skipped — Your turn!')
+      setStatusMsg(action.statusMsg || 'Turn passed — Your turn!')
     } else if (action.type === 'reset') {
       localReset()
     }
@@ -1777,13 +1797,13 @@ export function LudoGame({ initialRoomCode = '' } = {}) {
   const isOnline = multi.mode === 'online'
   const myIdx = isOnline ? (multi.playerNum === 2 ? 1 : 0) : 0
   const PLAYERS = [
-    { name: isOnline ? (myIdx === 0 ? 'You (P1)' : 'Friend (P1)') : 'You', color: '#ef4444', startIdx: 0, homeEmoji: '🔴' },
-    { name: isOnline ? (myIdx === 1 ? 'You (P2)' : 'Friend (P2)') : 'Caseily Bot', color: '#eab308', startIdx: 16, homeEmoji: '🟡' },
+    { name: isOnline ? (myIdx === 0 ? 'You (Red)' : 'Friend (Red)') : 'You', color: '#dc2626', light: '#fca5a5', startIdx: 0, homeEmoji: '🔴' },
+    { name: isOnline ? (myIdx === 1 ? 'You (Yellow)' : 'Friend (Yellow)') : 'Caseily Bot', color: '#eab308', light: '#fde047', startIdx: 26, homeEmoji: '🟡' },
   ]
 
   React.useEffect(() => {
     return () => {
-      if (skipTimerRef.current) clearTimeout(skipTimerRef.current)
+      if (timerRef.current) clearTimeout(timerRef.current)
     }
   }, [])
 
@@ -1794,36 +1814,47 @@ export function LudoGame({ initialRoomCode = '' } = {}) {
     }
   }, [isOnline, multi.connected, multi.playersCount, multi.playerNum])
 
-  const getBoardCell = (playerIdx, prog) => {
-    if (prog < 0 || prog >= TRACK_LEN) return null
-    return (PLAYERS[playerIdx].startIdx + prog) % TRACK_LEN
+  const getMainLoopIdx = (pIdx, prog) => {
+    if (prog < 0 || prog > 50) return null
+    return (PLAYERS[pIdx].startIdx + prog) % LOOP_LEN
+  }
+
+  const getTokenGridCoord = (pIdx, prog) => {
+    if (prog < 0 || prog >= GOAL_PROG) return null
+    if (prog <= 50) {
+      return MAIN_LOOP[getMainLoopIdx(pIdx, prog)]
+    }
+    return HOME_STRETS[pIdx][prog - 51] || null
   }
 
   const getValidTokenIndices = (pIdx, rollVal, curTokens) => {
     return curTokens[pIdx]
       .map((prog, tIdx) => {
-        if (prog === TRACK_LEN) return -1
+        if (prog === GOAL_PROG) return -1
         if (prog === -1) return rollVal === 6 ? tIdx : -1
-        if (prog + rollVal <= TRACK_LEN) return tIdx
+        if (prog + rollVal <= GOAL_PROG) return tIdx
         return -1
       })
       .filter(i => i !== -1)
   }
 
-  const executeTokenMove = (pIdx, tIdx, rollVal, baseTokens = tokens) => {
+  const executeTokenMove = (pIdx, tIdx, rollVal, baseTokens = tokens, currentSixes = sixStreak) => {
     const curProg = baseTokens[pIdx][tIdx]
     const nextProg = curProg === -1 ? 0 : curProg + rollVal
     const nextTokens = baseTokens.map((arr, i) => i === pIdx ? arr.map((v, j) => j === tIdx ? nextProg : v) : arr.slice())
 
-    let bonusTurn = rollVal === 6 || nextProg === TRACK_LEN
-    let info = `${PLAYERS[pIdx].name} moved token #${tIdx + 1}`
+    let bonusTurn = rollVal === 6 || nextProg === GOAL_PROG
+    let info = curProg === -1
+      ? `🚀 ${PLAYERS[pIdx].name} entered token #${tIdx + 1}`
+      : `${PLAYERS[pIdx].name} moved token #${tIdx + 1}`
 
-    if (nextProg < TRACK_LEN) {
-      const landedCell = getBoardCell(pIdx, nextProg)
-      if (!SAFE_INDICES.has(landedCell)) {
+    // Capture check only on main 52-cell track (0..50) and non-safe squares
+    if (nextProg >= 0 && nextProg <= 50) {
+      const landedLoopIdx = getMainLoopIdx(pIdx, nextProg)
+      if (!SAFE_LOOP_INDICES.has(landedLoopIdx)) {
         const opp = 1 - pIdx
         nextTokens[opp] = nextTokens[opp].map(oppProg => {
-          if (oppProg >= 0 && oppProg < TRACK_LEN && getBoardCell(opp, oppProg) === landedCell) {
+          if (oppProg >= 0 && oppProg <= 50 && getMainLoopIdx(opp, oppProg) === landedLoopIdx) {
             bonusTurn = true
             info = `💥 ${PLAYERS[pIdx].name} captured ${PLAYERS[opp].name}! Extra roll!`
             return -1
@@ -1831,100 +1862,147 @@ export function LudoGame({ initialRoomCode = '' } = {}) {
           return oppProg
         })
       }
-    } else if (nextProg === TRACK_LEN) {
-      info = `🏁 ${PLAYERS[pIdx].name}'s token reached Home!`
+    } else if (nextProg === GOAL_PROG) {
+      info = `👑 ${PLAYERS[pIdx].name}'s token reached Home!`
     }
 
     setTokens(nextTokens)
 
-    const hasWon = nextTokens[pIdx].every(p => p === TRACK_LEN)
+    const hasWon = nextTokens[pIdx].every(p => p === GOAL_PROG)
     if (hasWon) {
       const winName = PLAYERS[pIdx].name
-      const msg = `🏆 ${winName} wins Ludo!`
+      const msg = `🏆 ${winName} wins Standard Ludo!`
       setWinner(winName)
       setStatusMsg(msg)
       setRolled(false)
+      setSixStreak(0)
       setDice(rollVal)
       if (isOnline && pIdx === myIdx) {
-        multi.sendAction({ type: 'move', nextTokens, nextTurn: pIdx, rollVal, winner: winName, statusMsg: msg })
+        multi.sendAction({ type: 'move', nextTokens, nextTurn: pIdx, rollVal, nextSixStreak: 0, winner: winName, statusMsg: msg })
       }
       return
     }
 
     const nextTurn = bonusTurn ? pIdx : 1 - pIdx
+    const nextSixes = nextTurn === pIdx && rollVal === 6 ? currentSixes : 0
     const msg = bonusTurn ? `${info} Roll again!` : `${info} — ${PLAYERS[nextTurn].name}'s turn`
     setTurn(nextTurn)
     setRolled(false)
+    setSixStreak(nextSixes)
     setDice(rollVal)
     setStatusMsg(msg)
     if (isOnline && pIdx === myIdx) {
-      multi.sendAction({ type: 'move', nextTokens, nextTurn, rollVal, winner: null, statusMsg: msg })
+      multi.sendAction({ type: 'move', nextTokens, nextTurn, rollVal, nextSixStreak: nextSixes, winner: null, statusMsg: msg })
     }
   }
 
   const handleRoll = () => {
-    if (winner || rolled || turn !== myIdx) return
-    const val = Math.floor(Math.random() * 6) + 1
-    setDice(val)
-    const valid = getValidTokenIndices(myIdx, val, tokens)
-    if (valid.length === 0) {
-      const nextTurn = 1 - myIdx
-      const skipText = `Rolled ${val} — no valid moves. ${PLAYERS[nextTurn].name}'s turn!`
+    if (winner || rolled || rollingAnim || turn !== myIdx) return
+    setRollingAnim(true)
+    setTimeout(() => {
+      setRollingAnim(false)
+      const val = Math.floor(Math.random() * 6) + 1
+      setDice(val)
+
+      // Standard rule: 3 consecutive 6s forfeit turn
+      const nextSixCount = val === 6 ? sixStreak + 1 : 0
+      if (nextSixCount >= 3) {
+        const nextTurn = 1 - myIdx
+        setRolled(true)
+        setSixStreak(0)
+        setStatusMsg(`Rolled three 6s in a row — turn forfeited! ${PLAYERS[nextTurn].name}'s turn`)
+        if (timerRef.current) clearTimeout(timerRef.current)
+        timerRef.current = setTimeout(() => {
+          setTurn(nextTurn)
+          setRolled(false)
+          if (isOnline) {
+            multi.sendAction({ type: 'skip', dice: val, nextTurn, statusMsg: `${PLAYERS[myIdx].name} rolled 3x6 (skipped) — ${PLAYERS[nextTurn].name}'s turn` })
+          }
+        }, 700)
+        return
+      }
+
+      setSixStreak(nextSixCount)
+      const valid = getValidTokenIndices(myIdx, val, tokens)
+      if (valid.length === 0) {
+        const nextTurn = 1 - myIdx
+        setRolled(true)
+        setSixStreak(0)
+        setStatusMsg(`Rolled ${val} — no valid moves. ${PLAYERS[nextTurn].name}'s turn!`)
+        if (timerRef.current) clearTimeout(timerRef.current)
+        timerRef.current = setTimeout(() => {
+          setTurn(nextTurn)
+          setRolled(false)
+          if (isOnline) {
+            multi.sendAction({ type: 'skip', dice: val, nextTurn, statusMsg: `${PLAYERS[myIdx].name} rolled ${val} (no moves) — ${PLAYERS[nextTurn].name}'s turn!` })
+          }
+        }, 650)
+        return
+      }
+
+      if (valid.length === 1) {
+        executeTokenMove(myIdx, valid[0], val, tokens, nextSixCount)
+        return
+      }
       setRolled(true)
-      setStatusMsg(skipText)
-      if (skipTimerRef.current) clearTimeout(skipTimerRef.current)
-      skipTimerRef.current = setTimeout(() => {
-        setTurn(nextTurn)
-        setRolled(false)
-        if (isOnline) {
-          multi.sendAction({ type: 'skip', dice: val, nextTurn, statusMsg: `${PLAYERS[myIdx].name} rolled ${val} (skipped) — ${PLAYERS[nextTurn].name}'s turn!` })
-        }
-      }, 650)
-      return
-    }
-    if (valid.length === 1) {
-      executeTokenMove(myIdx, valid[0], val)
-      return
-    }
-    setRolled(true)
-    setStatusMsg(`Rolled ${val}! Tap a glowing ${myIdx === 0 ? 'red' : 'yellow'} token to move`)
+      setStatusMsg(`Rolled ${val}! Tap a glowing ${myIdx === 0 ? 'red' : 'yellow'} token to move`)
+    }, 180)
   }
 
-  // Bot turn automation in solo mode only
+  // Bot turn automation in solo mode
   React.useEffect(() => {
     if (isOnline || winner || turn !== 1) return
     const t = setTimeout(() => {
       const val = Math.floor(Math.random() * 6) + 1
       setDice(val)
-      const valid = getValidTokenIndices(1, val, tokens)
-      if (valid.length === 0) {
-        setStatusMsg(`Bot rolled ${val} (skipped) — Your turn!`)
+      const nextSixCount = val === 6 ? sixStreak + 1 : 0
+      if (nextSixCount >= 3) {
+        setStatusMsg('Bot rolled three 6s — Your turn!')
+        setSixStreak(0)
         setTurn(0)
         setRolled(false)
         return
       }
-      let pick = valid[0]
-      for (const ti of valid) {
-        const nextP = tokens[1][ti] === -1 ? 0 : tokens[1][ti] + val
-        if (nextP === TRACK_LEN) { pick = ti; break }
-        const cell = getBoardCell(1, nextP)
-        if (!SAFE_INDICES.has(cell) && tokens[0].some(op => op >= 0 && op < TRACK_LEN && getBoardCell(0, op) === cell)) {
-          pick = ti; break
-        }
+      const valid = getValidTokenIndices(1, val, tokens)
+      if (valid.length === 0) {
+        setStatusMsg(`Bot rolled ${val} (no moves) — Your turn!`)
+        setSixStreak(0)
+        setTurn(0)
+        setRolled(false)
+        return
       }
-      executeTokenMove(1, pick, val, tokens)
+      // Prioritize capture, home finish, entering safe stretch, or leaving base on 6
+      let pick = valid[0]
+      let bestScore = -999
+      for (const ti of valid) {
+        const curP = tokens[1][ti]
+        const nextP = curP === -1 ? 0 : curP + val
+        let score = nextP
+        if (nextP === GOAL_PROG) score += 500
+        if (curP === -1) score += 120
+        if (nextP > 50 && curP <= 50) score += 90
+        if (nextP >= 0 && nextP <= 50) {
+          const loopIdx = getMainLoopIdx(1, nextP)
+          if (SAFE_LOOP_INDICES.has(loopIdx)) score += 60
+          else if (tokens[0].some(op => op >= 0 && op <= 50 && getMainLoopIdx(0, op) === loopIdx)) score += 400
+        }
+        if (score > bestScore) { bestScore = score; pick = ti }
+      }
+      executeTokenMove(1, pick, val, tokens, nextSixCount)
     }, 650)
     return () => clearTimeout(t)
-  }, [isOnline, turn, winner, tokens])
+  }, [isOnline, turn, winner, tokens, sixStreak])
 
   const localReset = () => {
-    if (skipTimerRef.current) clearTimeout(skipTimerRef.current)
-    setTokens([[0, -1, -1, -1], [0, -1, -1, -1]])
+    if (timerRef.current) clearTimeout(timerRef.current)
+    setTokens([[-1, -1, -1, -1], [-1, -1, -1, -1]])
     setTurn(0)
     setDice(null)
+    setSixStreak(0)
     setRolled(false)
+    setRollingAnim(false)
     setWinner(null)
-    setStatusMsg('Tap Roll Dice to start!')
+    setStatusMsg('Tap Roll Dice — roll 6 to release a token!')
   }
 
   const resetLudo = () => {
@@ -1932,121 +2010,186 @@ export function LudoGame({ initialRoomCode = '' } = {}) {
     if (isOnline) multi.sendAction({ type: 'reset' })
   }
 
-  const RED_BASE_SLOTS = [[1, 1], [3, 1], [1, 3], [3, 3]]
-  const BOT_BASE_SLOTS = [[5, 5], [7, 5], [5, 7], [7, 7]]
   const validPlayerMoves = turn === myIdx && rolled && dice ? new Set(getValidTokenIndices(myIdx, dice, tokens)) : new Set()
 
+  // Map every active board token by "row,col" for O(1) lookup on the 72 track cells
+  const tokensByCoord = {}
+  PLAYERS.forEach((_, pIdx) => {
+    tokens[pIdx].forEach((prog, tIdx) => {
+      const coord = getTokenGridCoord(pIdx, prog)
+      if (!coord) return
+      const key = `${coord[0]},${coord[1]}`
+      if (!tokensByCoord[key]) tokensByCoord[key] = []
+      tokensByCoord[key].push({ pIdx, tIdx })
+    })
+  })
+
+  const renderYard = (colorBg, borderCol, pIdxForYard, gridCol, gridRow) => (
+    <div
+      style={{
+        gridColumn: gridCol,
+        gridRow: gridRow,
+        background: colorBg,
+        border: `1.5px solid ${borderCol}`,
+        padding: '15%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        boxSizing: 'border-box'
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          background: '#ffffff',
+          borderRadius: '14px',
+          border: `1.5px solid ${borderCol}`,
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gridTemplateRows: '1fr 1fr',
+          placeItems: 'center',
+          padding: '12%',
+          gap: '12%',
+          boxSizing: 'border-box',
+          boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.08)'
+        }}
+      >
+        {[0, 1, 2, 3].map(slotIdx => {
+          const isPresent = pIdxForYard !== null && tokens[pIdxForYard][slotIdx] === -1
+          const canTap = isPresent && pIdxForYard === myIdx && validPlayerMoves.has(slotIdx)
+          return (
+            <div
+              key={slotIdx}
+              style={{
+                width: '100%',
+                height: '100%',
+                borderRadius: '50%',
+                background: 'rgba(226, 232, 240, 0.55)',
+                border: `1.5px solid ${borderCol}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              {isPresent && (
+                <button
+                  type="button"
+                  disabled={!canTap}
+                  onClick={() => canTap && executeTokenMove(myIdx, slotIdx, dice)}
+                  style={{
+                    width: '82%',
+                    height: '82%',
+                    borderRadius: '50%',
+                    background: `radial-gradient(circle at 30% 30%, #ffffff55, ${colorBg} 65%)`,
+                    backgroundColor: colorBg,
+                    border: canTap ? '2.5px solid #0f172a' : '2px solid #ffffff',
+                    boxShadow: canTap ? '0 0 0 3px #fde047, 0 4px 10px rgba(0,0,0,0.35)' : '0 2px 4px rgba(0,0,0,0.28)',
+                    padding: 0,
+                    cursor: canTap ? 'pointer' : 'default',
+                    transform: canTap ? 'scale(1.12)' : 'scale(1)',
+                    transition: 'transform 0.15s ease'
+                  }}
+                />
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+
   return (
-    <MultiplayerMenu title="🎲 Ludo" soloLabel="🤖 Play vs Bot" friendLabel="🌐 Play vs Friend (Invite)" multi={multi}>
-      <div style={{ width: '100%', maxWidth: '340px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
-        <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', fontWeight: '800', color: 'var(--ink-strong)' }}>
-          <span style={{ color: turn === 0 ? '#ef4444' : 'var(--ink-strong)' }}>🔴 {PLAYERS[0].name}: {tokens[0].filter(p => p === TRACK_LEN).length}/4</span>
-          <span style={{ color: turn === 1 ? '#ca8a04' : 'var(--ink-strong)' }}>🟡 {PLAYERS[1].name}: {tokens[1].filter(p => p === TRACK_LEN).length}/4</span>
-          <button type="button" onClick={resetLudo} style={{ padding: '5px 10px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontSize: '11.5px', fontWeight: '700', cursor: 'pointer' }}>Reset</button>
+    <MultiplayerMenu title="🎲 Standard Ludo" soloLabel="🤖 Play vs Bot" friendLabel="🌐 Play vs Friend (Invite)" multi={multi}>
+      <div style={{ width: '100%', maxWidth: '360px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+        {/* Scoreboard Header */}
+        <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', fontWeight: '800', color: 'var(--ink-strong)', background: 'var(--bg-card)', padding: '8px 12px', borderRadius: '14px', border: '1px solid var(--border)' }}>
+          <span style={{ color: turn === 0 ? '#dc2626' : 'var(--ink-strong)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <span>🔴</span>
+            <span>{PLAYERS[0].name}: {tokens[0].filter(p => p === GOAL_PROG).length}/4</span>
+          </span>
+          <span style={{ color: turn === 1 ? '#ca8a04' : 'var(--ink-strong)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <span>🟡</span>
+            <span>{PLAYERS[1].name}: {tokens[1].filter(p => p === GOAL_PROG).length}/4</span>
+          </span>
+          <button type="button" onClick={resetLudo} style={{ padding: '4px 10px', borderRadius: '999px', background: '#172554', color: '#fff', border: 'none', fontSize: '11px', fontWeight: '800', cursor: 'pointer' }}>
+            Reset
+          </button>
         </div>
 
-        {/* 9x9 Visual Ludo Grid */}
-        <div style={{
-          width: '100%',
-          aspectRatio: '1/1',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(9, 1fr)',
-          gridTemplateRows: 'repeat(9, 1fr)',
-          gap: '2px',
-          padding: '6px',
-          borderRadius: '18px',
-          background: '#0f172a',
-          border: '2px solid #1e3a8a',
-          boxSizing: 'border-box'
-        }}>
-          {Array.from({ length: 81 }, (_, flat) => {
-            const x = flat % 9
-            const y = Math.floor(flat / 9)
-            const trackIdx = TRACK.findIndex(([tx, ty]) => tx === x && ty === y)
-            const isCenter = x === 4 && y === 4
-            const isRedHomeBox = x >= 1 && x <= 3 && y >= 1 && y <= 3
-            const isBotHomeBox = x >= 5 && x <= 7 && y >= 5 && y <= 7
-            const redBaseIdx = RED_BASE_SLOTS.findIndex(([bx, by]) => bx === x && by === y)
-            const botBaseIdx = BOT_BASE_SLOTS.findIndex(([bx, by]) => bx === x && by === y)
-            const hasRedBaseToken = redBaseIdx !== -1 && tokens[0][redBaseIdx] === -1
-            const hasBotBaseToken = botBaseIdx !== -1 && tokens[1][botBaseIdx] === -1
-            const canReleaseRedBase = hasRedBaseToken && myIdx === 0 && validPlayerMoves.has(redBaseIdx)
-            const canReleaseBotBase = hasBotBaseToken && myIdx === 1 && validPlayerMoves.has(botBaseIdx)
+        {/* Standard 15x15 Ludo Board */}
+        <div
+          style={{
+            width: '100%',
+            aspectRatio: '1 / 1',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(15, 1fr)',
+            gridTemplateRows: 'repeat(15, 1fr)',
+            background: '#ffffff',
+            borderRadius: '14px',
+            overflow: 'hidden',
+            border: '2.5px solid #0f172a',
+            boxShadow: '0 12px 30px rgba(15, 23, 42, 0.22)',
+            boxSizing: 'border-box'
+          }}
+        >
+          {/* 4 Standard Corner Home Yards (6x6 each) */}
+          {renderYard('#ef4444', '#b91c1c', 0, '1 / span 6', '1 / span 6')}
+          {renderYard('#22c55e', '#15803d', null, '10 / span 6', '1 / span 6')}
+          {renderYard('#eab308', '#a16207', 1, '10 / span 6', '10 / span 6')}
+          {renderYard('#3b82f6', '#1d4ed8', null, '1 / span 6', '10 / span 6')}
 
-            const tokensHere = []
-            if (trackIdx !== -1) {
-              PLAYERS.forEach((_, pIdx) => {
-                tokens[pIdx].forEach((prog, tIdx) => {
-                  if (prog >= 0 && prog < TRACK_LEN && getBoardCell(pIdx, prog) === trackIdx) {
-                    tokensHere.push({ pIdx, tIdx })
-                  }
-                })
-              })
-            }
+          {/* Center 3x3 Home Goal with Classic 4 Triangles */}
+          <div style={{ gridColumn: '7 / span 3', gridRow: '7 / span 3', position: 'relative', border: '1px solid #334155', background: '#fff' }}>
+            <svg viewBox="0 0 100 100" style={{ width: '100%', height: '100%', display: 'block' }}>
+              <polygon points="0,0 50,50 0,100" fill="#ef4444" stroke="#0f172a" strokeWidth="1.5" />
+              <polygon points="0,0 100,0 50,50" fill="#22c55e" stroke="#0f172a" strokeWidth="1.5" />
+              <polygon points="100,0 100,100 50,50" fill="#eab308" stroke="#0f172a" strokeWidth="1.5" />
+              <polygon points="0,100 100,100 50,50" fill="#3b82f6" stroke="#0f172a" strokeWidth="1.5" />
+              <circle cx="50" cy="50" r="14" fill="#0f172a" stroke="#fff" strokeWidth="2" />
+            </svg>
+            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', pointerEvents: 'none' }}>
+              👑
+            </div>
+            {/* Finished token counters */}
+            {tokens[0].filter(p => p === GOAL_PROG).length > 0 && (
+              <span style={{ position: 'absolute', left: '4px', top: '50%', transform: 'translateY(-50%)', fontSize: '10px', fontWeight: '900', color: '#fff', textShadow: '0 1px 2px #000' }}>
+                {tokens[0].filter(p => p === GOAL_PROG).length}
+              </span>
+            )}
+            {tokens[1].filter(p => p === GOAL_PROG).length > 0 && (
+              <span style={{ position: 'absolute', right: '4px', top: '50%', transform: 'translateY(-50%)', fontSize: '10px', fontWeight: '900', color: '#0f172a', textShadow: '0 1px 2px #fff' }}>
+                {tokens[1].filter(p => p === GOAL_PROG).length}
+              </span>
+            )}
+          </div>
 
+          {/* 52 Main Loop Squares */}
+          {MAIN_LOOP.map(([r, c], loopIdx) => {
+            const startBg = START_SQUARES[loopIdx]
+            const isSafe = SAFE_LOOP_INDICES.has(loopIdx)
+            const listHere = tokensByCoord[`${r},${c}`] || []
             return (
               <div
-                key={flat}
+                key={`m-${loopIdx}`}
                 style={{
-                  borderRadius: '5px',
-                  background: isCenter
-                    ? 'linear-gradient(135deg, #ef4444 0%, #eab308 100%)'
-                    : trackIdx === 0
-                      ? 'rgba(239,68,68,0.35)'
-                      : trackIdx === 16
-                        ? 'rgba(234,179,8,0.35)'
-                        : trackIdx !== -1
-                          ? (SAFE_INDICES.has(trackIdx) ? 'rgba(59,130,246,0.3)' : 'rgba(255,255,255,0.12)')
-                          : isRedHomeBox
-                            ? 'rgba(239,68,68,0.18)'
-                            : isBotHomeBox
-                              ? 'rgba(234,179,8,0.18)'
-                              : 'rgba(15,23,42,0.45)',
+                  gridColumn: c + 1,
+                  gridRow: r + 1,
+                  background: startBg || (isSafe ? '#f1f5f9' : '#ffffff'),
+                  border: '0.5px solid #cbd5e1',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: '12px',
                   position: 'relative',
-                  flexWrap: 'wrap'
+                  flexWrap: 'wrap',
+                  gap: '1px',
+                  boxSizing: 'border-box'
                 }}
               >
-                {isCenter && <span style={{ fontSize: '14px' }}>🏁</span>}
-                {SAFE_INDICES.has(trackIdx) && tokensHere.length === 0 && <span style={{ fontSize: '9px', opacity: 0.75, color: '#fff' }}>★</span>}
-                {hasRedBaseToken && (
-                  <button
-                    type="button"
-                    disabled={!canReleaseRedBase}
-                    onClick={() => canReleaseRedBase && executeTokenMove(0, redBaseIdx, dice)}
-                    style={{
-                      width: '18px',
-                      height: '18px',
-                      borderRadius: '50%',
-                      background: '#ef4444',
-                      border: canReleaseRedBase ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.8)',
-                      boxShadow: canReleaseRedBase ? '0 0 8px #ffffff' : 'none',
-                      padding: 0,
-                      cursor: canReleaseRedBase ? 'pointer' : 'default'
-                    }}
-                  />
+                {isSafe && listHere.length === 0 && (
+                  <span style={{ fontSize: '10px', lineHeight: 1, color: startBg ? '#ffffff' : '#64748b', fontWeight: '900' }}>★</span>
                 )}
-                {hasBotBaseToken && (
-                  <button
-                    type="button"
-                    disabled={!canReleaseBotBase}
-                    onClick={() => canReleaseBotBase && executeTokenMove(1, botBaseIdx, dice)}
-                    style={{
-                      width: '18px',
-                      height: '18px',
-                      borderRadius: '50%',
-                      background: '#eab308',
-                      border: canReleaseBotBase ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.8)',
-                      boxShadow: canReleaseBotBase ? '0 0 8px #ffffff' : 'none',
-                      padding: 0,
-                      cursor: canReleaseBotBase ? 'pointer' : 'default'
-                    }}
-                  />
-                )}
-                {tokensHere.map(({ pIdx, tIdx }) => {
+                {listHere.map(({ pIdx, tIdx }) => {
                   const canTap = pIdx === myIdx && validPlayerMoves.has(tIdx)
                   return (
                     <button
@@ -2055,14 +2198,15 @@ export function LudoGame({ initialRoomCode = '' } = {}) {
                       disabled={!canTap}
                       onClick={() => canTap && executeTokenMove(myIdx, tIdx, dice)}
                       style={{
-                        width: tokensHere.length > 1 ? '11px' : '18px',
-                        height: tokensHere.length > 1 ? '11px' : '18px',
+                        width: listHere.length > 1 ? '9px' : '16px',
+                        height: listHere.length > 1 ? '9px' : '16px',
                         borderRadius: '50%',
                         background: PLAYERS[pIdx].color,
-                        border: canTap ? '2.5px solid #ffffff' : '1.5px solid rgba(255,255,255,0.85)',
-                        boxShadow: canTap ? '0 0 8px #ffffff' : 'none',
+                        border: canTap ? '2px solid #0f172a' : '1.5px solid #ffffff',
+                        boxShadow: canTap ? '0 0 0 2px #fde047, 0 2px 6px rgba(0,0,0,0.45)' : '0 1px 3px rgba(0,0,0,0.35)',
                         padding: 0,
-                        cursor: canTap ? 'pointer' : 'default'
+                        cursor: canTap ? 'pointer' : 'default',
+                        zIndex: canTap ? 4 : 2
                       }}
                     />
                   )
@@ -2070,61 +2214,92 @@ export function LudoGame({ initialRoomCode = '' } = {}) {
               </div>
             )
           })}
-        </div>
 
-        {/* Base Tokens & Dice Controls */}
-        <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', background: 'var(--bg-card)', padding: '12px', borderRadius: '16px', border: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-            <span style={{ fontSize: '11.5px', fontWeight: '800', color: 'var(--ink-muted)' }}>Base:</span>
-            {tokens[myIdx].map((prog, tIdx) => {
-              if (prog !== -1) return null
-              const canRelease = validPlayerMoves.has(tIdx)
+          {/* Player 0 & Player 1 Active Colored Home Stretches (5 cells each) */}
+          {HOME_STRETS.map((coords, stretchPIdx) =>
+            coords.map(([r, c], stepIdx) => {
+              const listHere = tokensByCoord[`${r},${c}`] || []
               return (
-                <button
-                  key={tIdx}
-                  type="button"
-                  disabled={!canRelease}
-                  onClick={() => canRelease && executeTokenMove(myIdx, tIdx, dice)}
+                <div
+                  key={`hs-${stretchPIdx}-${stepIdx}`}
                   style={{
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '50%',
-                    background: PLAYERS[myIdx].color,
-                    color: '#fff',
-                    border: canRelease ? '2.5px solid #0f172a' : '1px solid #fff',
-                    boxShadow: canRelease ? '0 0 8px rgba(239,68,68,0.8)' : 'none',
-                    fontSize: '10px',
-                    fontWeight: '900',
-                    cursor: canRelease ? 'pointer' : 'default'
+                    gridColumn: c + 1,
+                    gridRow: r + 1,
+                    background: PLAYERS[stretchPIdx].color,
+                    border: '0.5px solid rgba(15,23,42,0.22)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexWrap: 'wrap',
+                    gap: '1px',
+                    boxSizing: 'border-box'
                   }}
                 >
-                  {tIdx + 1}
-                </button>
+                  {listHere.map(({ pIdx, tIdx }) => {
+                    const canTap = pIdx === myIdx && validPlayerMoves.has(tIdx)
+                    return (
+                      <button
+                        key={`${pIdx}-${tIdx}`}
+                        type="button"
+                        disabled={!canTap}
+                        onClick={() => canTap && executeTokenMove(myIdx, tIdx, dice)}
+                        style={{
+                          width: listHere.length > 1 ? '9px' : '16px',
+                          height: listHere.length > 1 ? '9px' : '16px',
+                          borderRadius: '50%',
+                          background: PLAYERS[pIdx].color,
+                          border: canTap ? '2px solid #0f172a' : '1.5px solid #ffffff',
+                          boxShadow: canTap ? '0 0 0 2px #fde047' : '0 1px 3px rgba(0,0,0,0.35)',
+                          padding: 0,
+                          cursor: canTap ? 'pointer' : 'default'
+                        }}
+                      />
+                    )
+                  })}
+                </div>
               )
-            })}
-            {tokens[myIdx].every(p => p !== -1) && <span style={{ fontSize: '11.5px', color: 'var(--ink-faint)' }}>All active</span>}
+            })
+          )}
+
+          {/* Green & Blue Decorative Standard Home Stretches */}
+          {DECOR_STRETCH.green.map(([r, c], idx) => (
+            <div key={`dg-${idx}`} style={{ gridColumn: c + 1, gridRow: r + 1, background: '#22c55e', border: '0.5px solid rgba(15,23,42,0.22)' }} />
+          ))}
+          {DECOR_STRETCH.blue.map(([r, c], idx) => (
+            <div key={`db-${idx}`} style={{ gridColumn: c + 1, gridRow: r + 1, background: '#3b82f6', border: '0.5px solid rgba(15,23,42,0.22)' }} />
+          ))}
+        </div>
+
+        {/* Dice & Quick Turn Controls */}
+        <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', background: 'var(--bg-card)', padding: '12px 14px', borderRadius: '16px', border: '1px solid var(--border)' }}>
+          <div style={{ fontSize: '12.5px', fontWeight: '800', color: turn === myIdx ? 'var(--accent)' : 'var(--ink-muted)' }}>
+            {winner
+              ? `🏆 ${winner} Won!`
+              : turn === myIdx
+                ? (rolled ? `Tap glowing ${myIdx === 0 ? '🔴' : '🟡'} token` : '🟢 Your Turn!')
+                : `⏳ ${PLAYERS[turn].name}...`}
           </div>
 
           <button
             type="button"
-            disabled={turn !== myIdx || rolled || !!winner}
+            disabled={turn !== myIdx || rolled || rollingAnim || !!winner}
             onClick={handleRoll}
             style={{
               padding: '10px 18px',
               borderRadius: '999px',
-              background: turn === myIdx && !rolled && !winner ? 'linear-gradient(135deg, #0b1120, #1e3a8a)' : '#cbd5e1',
+              background: turn === myIdx && !rolled && !rollingAnim && !winner ? 'linear-gradient(135deg, #0b1120, #1e3a8a)' : '#cbd5e1',
               color: '#fff',
               border: 'none',
               fontWeight: '800',
               fontSize: '13.5px',
-              cursor: turn === myIdx && !rolled && !winner ? 'pointer' : 'not-allowed',
+              cursor: turn === myIdx && !rolled && !rollingAnim && !winner ? 'pointer' : 'not-allowed',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px'
             }}
           >
-            <span style={{ fontSize: '16px' }}>{dice ? DICE_GLYPHS[dice] : '🎲'}</span>
-            <span>{winner ? 'Game Over' : turn !== myIdx ? `${PLAYERS[turn].name} (${dice ?? '…'})` : rolled ? `Pick Token (${dice})` : 'Roll Dice'}</span>
+            <span style={{ fontSize: '18px', lineHeight: 1 }}>{rollingAnim ? '🎲' : (dice ? DICE_GLYPHS[dice] : '🎲')}</span>
+            <span>{rollingAnim ? 'Rolling...' : winner ? 'Game Over' : turn !== myIdx ? `${PLAYERS[turn].name}` : rolled ? `Pick (${dice})` : 'Roll Dice'}</span>
           </button>
         </div>
 
